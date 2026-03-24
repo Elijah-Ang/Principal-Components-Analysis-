@@ -1,0 +1,3869 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Principal Components Analysis</title>
+    <style>
+      :root {
+        --bg-1: #f5f8fc;
+        --bg-2: #eef4fb;
+        --bg-3: #f8fbfd;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --line: #dbe4ee;
+        --line-strong: #cbd5e1;
+        --panel: rgba(255, 255, 255, 0.78);
+        --panel-dark: #0f172a;
+        --blue: #5b8db8;
+        --coral: #ef8c72;
+        --mint: #5db89f;
+        --violet: #8f84de;
+        --gold: #f0b44c;
+        --teal: #49a7b8;
+        --shadow: 0 24px 80px rgba(15, 23, 42, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--ink);
+        background: linear-gradient(
+          180deg,
+          var(--bg-1) 0%,
+          var(--bg-2) 26%,
+          var(--bg-3) 100%
+        );
+      }
+
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+      }
+
+      p,
+      h1,
+      h2,
+      h3,
+      h4,
+      ul {
+        margin: 0;
+      }
+
+      strong {
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      svg {
+        display: block;
+        max-width: 100%;
+      }
+
+      table {
+        border-collapse: collapse;
+      }
+
+      #app {
+        min-height: 100vh;
+        padding: 24px 16px 32px;
+      }
+
+      .shell {
+        margin: 0 auto;
+        max-width: 1280px;
+      }
+
+      .glass-panel {
+        border: 1px solid rgba(255, 255, 255, 0.75);
+        border-radius: 30px;
+        background: var(--panel);
+        padding: 20px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(18px);
+      }
+
+      .hero-card {
+        overflow: hidden;
+        margin-bottom: 32px;
+        color: #fff;
+        background: linear-gradient(
+          140deg,
+          #0f172a 0%,
+          #1e293b 42%,
+          #243b53 100%
+        );
+      }
+
+      .hero-grid {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+        align-items: end;
+      }
+
+      .badge-row,
+      .chip-row,
+      .step-rail,
+      .button-row,
+      .flex-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 999px;
+        padding: 8px 12px;
+        font-size: 13px;
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .badge.hero-main {
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+      }
+
+      .badge.hero-sub {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+      }
+
+      .badge.soft {
+        background: #f1f5f9;
+        color: #334155;
+      }
+
+      .story-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        padding: 10px 14px;
+        font-size: 14px;
+      }
+
+      .stat-grid-3,
+      .stat-grid-2,
+      .grid-2,
+      .grid-3,
+      .grid-hero-stats,
+      .grid-sticky-main {
+        display: grid;
+        gap: 12px;
+      }
+
+      .grid-hero-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .stat-grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .stat-grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .stat-tile {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: #fff;
+        padding: 16px;
+      }
+
+      .stat-tile.dark {
+        border-color: rgba(255, 255, 255, 0.15);
+        background: #0f172a;
+        color: #fff;
+      }
+
+      .stat-label {
+        font-size: 14px;
+        color: #64748b;
+      }
+
+      .stat-tile.dark .stat-label {
+        color: #cbd5e1;
+      }
+
+      .stat-value {
+        margin-top: 8px;
+        font-size: clamp(26px, 2.5vw, 32px);
+        font-weight: 600;
+        line-height: 1.04;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+
+      .stat-tile.compact .stat-value {
+        font-size: clamp(18px, 1.9vw, 24px);
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        overflow-wrap: normal;
+        word-break: normal;
+      }
+
+      .stat-tile.numeric .stat-value {
+        font-size: clamp(16px, 1.5vw, 22px);
+        line-height: 1.08;
+        font-variant-numeric: tabular-nums lining-nums;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: keep-all;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 18px;
+        border: 1px solid transparent;
+        padding: 12px 16px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+          background 0.2s ease,
+          border-color 0.2s ease,
+          color 0.2s ease,
+          transform 0.2s ease;
+      }
+
+      .btn:hover {
+        transform: translateY(-1px);
+      }
+
+      .btn.primary {
+        background: var(--ink);
+        color: #fff;
+      }
+
+      .btn.primary:hover {
+        background: #1e293b;
+      }
+
+      .btn.outline {
+        border-color: var(--line-strong);
+        background: #fff;
+        color: #334155;
+      }
+
+      .btn.outline:hover {
+        background: #f8fafc;
+      }
+
+      .btn.hero-reset {
+        margin-top: 20px;
+        border-color: rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.05);
+        color: #fff;
+      }
+
+      .btn.hero-reset:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .step-chip {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fff;
+        padding: 10px 14px;
+        font-size: 14px;
+        color: #475569;
+        cursor: pointer;
+        transition:
+          background 0.2s ease,
+          color 0.2s ease,
+          border-color 0.2s ease;
+      }
+
+      .step-chip.active {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #fff;
+      }
+
+      .story-grid {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
+        align-items: start;
+      }
+
+      .sticky-wrap {
+        position: sticky;
+        top: 24px;
+      }
+
+      .sticky-stack {
+        display: grid;
+        gap: 16px;
+      }
+
+      .sticky-header {
+        border: 1px solid var(--line);
+        border-radius: 30px;
+        background: rgba(255, 255, 255, 0.82);
+        padding: 20px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(18px);
+      }
+
+      .sticky-header-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .sticky-step {
+        font-size: 12px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #94a3b8;
+      }
+
+      .sticky-title {
+        margin-top: 4px;
+        font-size: 30px;
+        font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+      }
+
+      .sticky-subtitle {
+        margin-top: 4px;
+        font-size: 14px;
+        color: #64748b;
+      }
+
+      .sticky-counter {
+        border-radius: 999px;
+        background: var(--ink);
+        padding: 10px 14px;
+        font-size: 14px;
+        color: #fff;
+      }
+
+      .visual-scene {
+        animation: fadeUp 0.25s ease;
+      }
+
+      @keyframes fadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .section-shell {
+        min-height: 90vh;
+        border-bottom: 1px solid rgba(203, 213, 225, 0.7);
+        padding: 48px 0 64px;
+      }
+
+      .section-stack {
+        display: grid;
+        gap: 24px;
+      }
+
+      .chapter-eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #94a3b8;
+      }
+
+      .chapter-title {
+        margin-top: 8px;
+        font-size: clamp(32px, 3.4vw, 50px);
+        font-weight: 600;
+        line-height: 1.02;
+        letter-spacing: -0.04em;
+      }
+
+      .chapter-summary {
+        margin-top: 12px;
+        max-width: 720px;
+        font-size: 18px;
+        line-height: 1.8;
+        color: #475569;
+      }
+
+      .panel-title-row,
+      .panel-title,
+      .math-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .panel-title {
+        justify-content: flex-start;
+      }
+
+      .panel-title-row > div,
+      .panel-title > div,
+      .math-header > div {
+        min-width: 0;
+      }
+
+      .panel-heading {
+        font-size: 16px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+      }
+
+      .panel-subtext,
+      .body-text,
+      .body-list,
+      .small-copy {
+        color: #64748b;
+      }
+
+      .body-text,
+      .body-list {
+        font-size: 14px;
+        line-height: 2;
+      }
+
+      .body-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .surface {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        background: #fff;
+        padding: 16px;
+      }
+
+      .surface.soft {
+        background: #f8fafc;
+      }
+
+      .surface.dark {
+        border-color: var(--line);
+        color: #fff;
+        background: #0f172a;
+      }
+
+      .tile {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: #f8fafc;
+        padding: 16px;
+      }
+
+      .tile.white {
+        background: #fff;
+      }
+
+      .tile.dark {
+        border-color: rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .tile-label {
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #94a3b8;
+      }
+
+      .tile-value {
+        margin-top: 12px;
+        font-size: clamp(24px, 2.2vw, 32px);
+        font-weight: 600;
+        line-height: 1.04;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+
+      .tile.compact .tile-value {
+        font-size: clamp(18px, 1.9vw, 24px);
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        overflow-wrap: normal;
+        word-break: normal;
+      }
+
+      .tile.numeric .tile-value {
+        font-size: clamp(15px, 1.38vw, 22px);
+        line-height: 1.06;
+        font-variant-numeric: tabular-nums lining-nums;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: keep-all;
+      }
+
+      .fair-mini-note {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.35;
+        color: #64748b;
+      }
+
+      .formula-card {
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: #f8fafc;
+        padding: 16px;
+      }
+
+      .formula-title {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .formula-body {
+        margin-top: 12px;
+        border-radius: 16px;
+        background: #fff;
+        padding: 12px;
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 13px;
+        line-height: 1.8;
+        color: #334155;
+        white-space: pre-wrap;
+      }
+
+      .math-content[hidden] {
+        display: none;
+      }
+
+      .math-content {
+        display: grid;
+        gap: 16px;
+        margin-top: 16px;
+      }
+
+      .table-wrap {
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+      }
+
+      .data-table {
+        width: 100%;
+        background: #fff;
+        font-size: 14px;
+      }
+
+      .data-table thead {
+        background: #f8fafc;
+      }
+
+      .data-table th,
+      .data-table td {
+        padding: 10px 12px;
+        text-align: left;
+        border-top: 1px solid #f1f5f9;
+        color: #475569;
+      }
+
+      .data-table thead th {
+        border-top: 0;
+        font-weight: 500;
+      }
+
+      .info-strip {
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: #fff;
+        padding: 16px;
+        font-size: 14px;
+        line-height: 2;
+        color: #64748b;
+      }
+
+      .key-value-list {
+        display: grid;
+        gap: 12px;
+      }
+
+      .key-value-row {
+        border-radius: 16px;
+        background: #f8fafc;
+        padding: 10px 12px;
+      }
+
+      .key-value-row .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 6px;
+        font-size: 12px;
+        color: #64748b;
+      }
+
+      .bar-bg {
+        height: 12px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #f1f5f9;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+      }
+
+      .row-chip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-radius: 16px;
+        background: #fff;
+        padding: 10px 12px;
+      }
+
+      .row-chip-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+      }
+
+      .helper-note {
+        font-size: 12px;
+        line-height: 1.8;
+        color: #cbd5e1;
+        max-width: 22ch;
+        margin-left: auto;
+        margin-right: auto;
+        text-align: center;
+        text-wrap: balance;
+      }
+
+      .reduced-grid {
+        display: grid;
+        gap: 12px;
+        align-items: center;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      }
+
+      .arrow-divider {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #94a3b8;
+      }
+
+      .scene-grid-magic {
+        display: grid;
+        gap: 16px;
+        align-items: center;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.92fr);
+      }
+
+      .scene-grid-fair {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.94fr);
+      }
+
+      .scene-grid-fair .panel-title {
+        align-items: flex-start;
+      }
+
+      .scene-grid-fair .panel-heading {
+        font-size: 14px;
+        line-height: 1.24;
+      }
+
+      .scene-grid-fair .stat-grid-3 {
+        grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      }
+
+      .scene-grid-fair .stat-grid-2 {
+        grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+      }
+
+      .scene-grid-fair .tile,
+      .scene-grid-fair .stat-tile {
+        min-width: 0;
+      }
+
+      .scene-grid-fair .fair-mini-note {
+        font-size: 11.5px;
+        line-height: 1.28;
+      }
+
+      .fair-board {
+        display: grid;
+        gap: 12px;
+      }
+
+      .fair-board.compact {
+        gap: 10px;
+      }
+
+      .fair-flow-grid {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .fair-step-card {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: #fff;
+        padding: 14px;
+      }
+
+      .fair-step-card.span-2 {
+        grid-column: 1 / -1;
+      }
+
+      .fair-step-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        background: #eef2ff;
+        padding: 6px 10px;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #475569;
+      }
+
+      .fair-step-title {
+        margin-top: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.22;
+        color: #0f172a;
+      }
+
+      .fair-step-copy {
+        margin-top: 6px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #64748b;
+      }
+
+      .fair-chip-grid {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+        margin-top: 12px;
+      }
+
+      .fair-number-chip {
+        border: 1px solid #dbe4ee;
+        border-radius: 14px;
+        background: #f8fafc;
+        padding: 10px 12px;
+      }
+
+      .fair-number-label {
+        font-size: 11px;
+        color: #94a3b8;
+      }
+
+      .fair-number-value {
+        margin-top: 4px;
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 13px;
+        color: #0f172a;
+      }
+
+      .fair-math-strip {
+        margin-top: 12px;
+        border-radius: 16px;
+        background: #f8fafc;
+        padding: 12px;
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 13px;
+        line-height: 1.65;
+        color: #334155;
+      }
+
+      .fair-step-result {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        border-radius: 999px;
+        background: #ecfeff;
+        padding: 8px 12px;
+        font-size: 12px;
+        color: #0f766e;
+      }
+
+      .fair-repeat-row {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: #f8fafc;
+        padding: 12px 14px;
+      }
+
+      .fair-feature-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .fair-feature-pill {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fff;
+        padding: 6px 10px;
+        font-size: 12px;
+        color: #475569;
+      }
+
+      .fair-compare-grid {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .fair-visual-caption {
+        margin-top: 10px;
+        font-size: 12px;
+        line-height: 1.55;
+        color: #64748b;
+      }
+
+      .fair-mental-picture {
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.92),
+          rgba(248, 250, 252, 0.96)
+        );
+        padding: 18px;
+        font-size: 15px;
+        line-height: 1.8;
+        color: #475569;
+      }
+
+      .fair-mode-switch,
+      .fair-stage-switch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .fair-pill-btn {
+        border: 0;
+        border-radius: 999px;
+        background: #f1f5f9;
+        padding: 8px 12px;
+        font-size: 12px;
+        color: #475569;
+        cursor: pointer;
+      }
+
+      .fair-pill-btn.active {
+        background: #0f172a;
+        color: #fff;
+      }
+
+      .fair-dynamic-shell {
+        margin-top: 12px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: #fff;
+        padding: 14px;
+      }
+
+      .fair-dynamic-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #0f172a;
+      }
+
+      .fair-dynamic-copy {
+        margin-top: 6px;
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: #64748b;
+      }
+
+      .fair-dynamic-grid {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 12px;
+      }
+
+      .fair-dynamic-chip {
+        border: 1px solid #dbe4ee;
+        border-radius: 14px;
+        background: #f8fafc;
+        padding: 8px 10px;
+      }
+
+      .fair-dynamic-chip-label {
+        font-size: 11px;
+        color: #94a3b8;
+      }
+
+      .fair-dynamic-chip-value {
+        margin-top: 4px;
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 13px;
+        color: #0f172a;
+      }
+
+      .fair-stage-formula {
+        margin-top: 12px;
+        border-radius: 16px;
+        background: #f8fafc;
+        padding: 11px 12px;
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #334155;
+      }
+
+      .fair-stage-split {
+        display: grid;
+        gap: 10px;
+        align-items: start;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        margin-top: 12px;
+      }
+
+      .fair-stage-arrow {
+        display: grid;
+        place-items: center;
+        min-height: 100%;
+        font-size: 24px;
+        color: #94a3b8;
+      }
+
+      .fair-result-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .fair-result-pill {
+        border-radius: 999px;
+        background: #eff6ff;
+        padding: 7px 10px;
+        font-size: 11.5px;
+        color: #1d4ed8;
+      }
+
+      .fair-ruler {
+        margin-top: 12px;
+        border: 1px solid #dbe4ee;
+        border-radius: 18px;
+        background: #f8fafc;
+        padding: 12px;
+      }
+
+      .fair-ruler svg {
+        display: block;
+        width: 100%;
+      }
+
+      .fair-board.compact .fair-step-card {
+        padding: 12px;
+      }
+
+      .fair-board.compact .fair-step-title {
+        font-size: 14px;
+      }
+
+      .fair-board.compact .fair-step-copy,
+      .fair-board.compact .fair-visual-caption {
+        font-size: 12px;
+      }
+
+      .fair-board.compact .fair-chip-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .fair-board.compact .fair-feature-pill {
+        padding: 5px 9px;
+        font-size: 11px;
+      }
+
+      .scene-grid-recipe {
+        display: grid;
+        gap: 8px;
+        align-items: start;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.96fr);
+      }
+
+      .scene-grid-arrow {
+        display: grid;
+        gap: 16px;
+        align-items: start;
+        grid-template-columns: minmax(0, 1.03fr) minmax(0, 0.97fr);
+      }
+
+      .scene-grid-final {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+      }
+
+      .recipe-score-card {
+        grid-column: 1 / -1;
+      }
+
+      .recipe-score-card .tile-value {
+        font-size: clamp(28px, 3.4vw, 42px);
+      }
+
+      .recipe-step-grid {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 12px;
+      }
+
+      .recipe-mini-chip {
+        min-width: 0;
+        border-radius: 16px;
+        background: #fff;
+        padding: 9px 10px;
+      }
+
+      .recipe-mini-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .recipe-mini-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .recipe-mini-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12.5px;
+        color: #475569;
+      }
+
+      .recipe-mini-value {
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 12px;
+        white-space: nowrap;
+        color: #475569;
+      }
+
+      .recipe-mini-value-row {
+        margin-top: 4px;
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 12px;
+        color: #475569;
+      }
+
+      .recipe-mini-bar {
+        margin-top: 6px;
+        height: 10px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #f1f5f9;
+      }
+
+      .recipe-mini-fill {
+        height: 100%;
+        border-radius: 999px;
+      }
+
+      .recipe-sum-layout {
+        display: grid;
+        gap: 10px;
+        align-items: center;
+        grid-template-columns: minmax(0, 1.24fr) auto minmax(176px, 0.76fr);
+        margin-top: 12px;
+      }
+
+      .recipe-contribution-grid {
+        display: grid;
+        gap: 6px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .recipe-contribution-chip {
+        display: grid;
+        gap: 4px;
+        border-radius: 16px;
+        background: #fff;
+        padding: 8px 10px;
+      }
+
+      .recipe-contribution-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .recipe-contribution-name {
+        min-width: 0;
+        font-size: 12px;
+        color: #64748b;
+      }
+
+      .recipe-contribution-value {
+        font-family:
+          ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Consolas,
+          monospace;
+        font-size: 13px;
+        color: #0f172a;
+      }
+
+      .recipe-equals {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        font-size: 22px;
+        font-weight: 600;
+        color: #334155;
+      }
+
+      .recipe-score-box {
+        border-radius: 22px;
+        background: #0f172a;
+        padding: 14px;
+        text-align: center;
+      }
+
+      .recipe-score-note {
+        margin-top: 8px;
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: #64748b;
+        text-align: left;
+      }
+
+      .pizza-card-layout {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 1fr;
+        align-items: center;
+      }
+
+      .pizza-legend {
+        display: grid;
+        gap: 12px;
+        max-width: 100%;
+      }
+
+      .final-plot-card {
+        margin-top: 16px;
+      }
+
+      .candidate-switch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .candidate-btn {
+        border: 0;
+        border-radius: 999px;
+        background: #f1f5f9;
+        padding: 10px 14px;
+        font-size: 14px;
+        color: #475569;
+        cursor: pointer;
+      }
+
+      .candidate-btn.active {
+        background: var(--ink);
+        color: #fff;
+      }
+
+      .icon {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .icon-lg {
+        width: 20px;
+        height: 20px;
+      }
+
+      .icon-xl {
+        width: 24px;
+        height: 24px;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @media (max-width: 1100px) {
+        .hero-grid,
+        .story-grid,
+        .scene-grid-magic,
+        .scene-grid-fair,
+        .scene-grid-arrow,
+        .scene-grid-final {
+          grid-template-columns: 1fr;
+        }
+
+        .recipe-sum-layout {
+          grid-template-columns: 1fr;
+        }
+
+        .recipe-equals {
+          justify-self: center;
+          transform: rotate(90deg);
+        }
+
+        .sticky-wrap {
+          position: static;
+        }
+      }
+
+      @media (max-width: 860px) {
+        .grid-hero-stats,
+        .grid-2,
+        .grid-3,
+        .stat-grid-3,
+        .stat-grid-2,
+        .fair-dynamic-grid,
+        .fair-stage-split,
+        .fair-flow-grid,
+        .fair-compare-grid,
+        .scene-grid-recipe {
+          grid-template-columns: 1fr;
+        }
+
+        .recipe-score-card {
+          grid-column: auto;
+        }
+
+        .recipe-contribution-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .recipe-step-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .reduced-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 620px) {
+        .recipe-contribution-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const STEP_META = [
+        {
+          id: "why",
+          short: "Why",
+          eyebrow: "Chapter 1",
+          title: "Why PCA exists",
+          subtitle: "Explorer mode and the magic shrink ray",
+          summary:
+            "PCA starts as a seeing problem. When many traits pile up, the picture gets messy, so we need a smart way to shrink the view without throwing away the main story.",
+        },
+        {
+          id: "fair",
+          short: "Fair",
+          eyebrow: "Chapter 2",
+          title: "Make the data fair",
+          subtitle: "Centering, scaling, and the two normalizations",
+          summary:
+            "Before PCA judges directions, we first make every trait fair. Then, inside PCA, we also keep the weight arrow at a fixed length so it cannot cheat.",
+        },
+        {
+          id: "score",
+          short: "Score",
+          eyebrow: "Chapter 3",
+          title: "Build one smart score",
+          subtitle: "Traits plus weights become PC1",
+          summary:
+            "A principal component is just one new score made by mixing the scaled traits with carefully chosen weights. Every student gets one number.",
+        },
+        {
+          id: "arrow",
+          short: "Arrow",
+          eyebrow: "Chapter 4",
+          title: "Find the best arrow",
+          subtitle: "Widest spread wins, then PC2 takes the leftovers",
+          summary:
+            "PCA tries many possible arrows. The winning arrow is the one that makes the new scores spread out the most. Then PC2 finds the biggest leftover pattern in a new direction.",
+        },
+        {
+          id: "photo",
+          short: "Photo",
+          eyebrow: "Chapter 5",
+          title: "Read the smart photo",
+          subtitle: "How to read the biplot",
+          summary:
+            "Once the data is projected into PC1 and PC2, dots tell us about students and arrows tell us about traits. Together they become a clean map.",
+        },
+        {
+          id: "keep",
+          short: "Keep",
+          eyebrow: "Chapter 6",
+          title: "Keep the useful story",
+          subtitle: "Scree plot, pizza slices, and the smaller dataset",
+          summary:
+            "The scree plot tells us how much story each component captures. Keep the big slices, stop when the crumbs begin, and carry forward the reduced PC scores.",
+        },
+      ];
+
+      const FEATURE_COLORS = [
+        "#5b8db8",
+        "#ef8c72",
+        "#5db89f",
+        "#8f84de",
+        "#f0b44c",
+        "#49a7b8",
+      ];
+
+      const STUDENT_NAMES = [
+        "Mia",
+        "Leo",
+        "Ava",
+        "Noah",
+        "Zara",
+        "Luca",
+        "Ivy",
+        "Omar",
+        "Ella",
+        "Kai",
+        "Nina",
+        "Hugo",
+        "Maya",
+        "Eli",
+      ];
+
+      const state = {
+        activeStep: 0,
+        openMath: {},
+        selectedArrow: "winner",
+        fairMode: "scale",
+        fairStage: 0,
+      };
+
+      const ICONS = {
+        arrowRight: '<path d="M5 12h14"></path><path d="m13 5 7 7-7 7"></path>',
+        chevronLeft: '<path d="m15 18-6-6 6-6"></path>',
+        chevronRight: '<path d="m9 18 6-6-6-6"></path>',
+        rotateCcw:
+          '<path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 3v6h6"></path>',
+        camera:
+          '<path d="M3 8h4l2-3h6l2 3h4v11H3z"></path><circle cx="12" cy="13.5" r="3.5"></circle>',
+        compass:
+          '<circle cx="12" cy="12" r="9"></circle><path d="m8.5 15.5 2.5-7 7-2.5-2.5 7z"></path>',
+        scale:
+          '<path d="M12 3v18"></path><path d="M7 6h10"></path><path d="m7 6-4 7h8z"></path><path d="m17 6-4 7h8z"></path>',
+        school:
+          '<path d="m2 10 10-6 10 6-10 6z"></path><path d="M6 12v5c0 1 3 3 6 3s6-2 6-3v-5"></path>',
+        sigma: '<path d="M18 5H8l6 7-6 7h10"></path>',
+        sparkles:
+          '<path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z"></path><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"></path><path d="M4 15l1 2.5L7.5 18 5 19l-1 2.5L3 19l-2.5-1 2.5-.5z"></path>',
+        target:
+          '<circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="4"></circle><circle cx="12" cy="12" r="1.2"></circle>',
+        pieChart:
+          '<path d="M12 2v10h10"></path><path d="M20.2 14a8.2 8.2 0 1 1-8.2-9"></path>',
+      };
+
+      const dataset = buildStudentDataset();
+      const analysis = pca(dataset.rows.map((row) => row.values));
+
+      function icon(name, extraClass = "") {
+        return `<svg class="icon ${extraClass}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+      }
+
+      function featureColor(index) {
+        return FEATURE_COLORS[index % FEATURE_COLORS.length];
+      }
+
+      function mean(arr) {
+        return arr.reduce((sum, value) => sum + value, 0) / arr.length;
+      }
+
+      function variance(arr) {
+        const m = mean(arr);
+        return (
+          arr.reduce((sum, value) => sum + (value - m) ** 2, 0) /
+          Math.max(1, arr.length - 1)
+        );
+      }
+
+      function std(arr) {
+        return Math.sqrt(variance(arr)) || 1;
+      }
+
+      function dot(a, b) {
+        let sum = 0;
+        for (let i = 0; i < a.length; i += 1) sum += a[i] * b[i];
+        return sum;
+      }
+
+      function norm(v) {
+        return Math.sqrt(dot(v, v)) || 1;
+      }
+
+      function normalizeVector(v) {
+        const n = norm(v);
+        return v.map((value) => value / n);
+      }
+
+      function matVecMul(matrix, vector) {
+        return matrix.map((row) => dot(row, vector));
+      }
+
+      function outer(vector) {
+        return vector.map((a) => vector.map((b) => a * b));
+      }
+
+      function subtractMatrices(a, b) {
+        return a.map((row, i) => row.map((value, j) => value - b[i][j]));
+      }
+
+      function covarianceMatrix(matrix) {
+        const n = matrix.length;
+        const p = matrix[0].length;
+        const cov = Array.from({ length: p }, () => Array(p).fill(0));
+        for (let i = 0; i < p; i += 1) {
+          for (let j = i; j < p; j += 1) {
+            let sum = 0;
+            for (let r = 0; r < n; r += 1) sum += matrix[r][i] * matrix[r][j];
+            const value = sum / Math.max(1, n - 1);
+            cov[i][j] = value;
+            cov[j][i] = value;
+          }
+        }
+        return cov;
+      }
+
+      function powerIteration(matrix, iterations = 140) {
+        const p = matrix.length;
+        let vector = Array.from({ length: p }, (_, i) =>
+          i === 0 ? 1 : 0.5 / (i + 1),
+        );
+        vector = normalizeVector(vector);
+
+        for (let i = 0; i < iterations; i += 1) {
+          const multiplied = matVecMul(matrix, vector);
+          vector = normalizeVector(multiplied);
+        }
+
+        const multiplied = matVecMul(matrix, vector);
+        const value = dot(vector, multiplied);
+        return { value: Math.max(0, value), vector };
+      }
+
+      function cumulativeExplained(explained) {
+        let running = 0;
+        return explained.map((value) => {
+          running += value;
+          return running;
+        });
+      }
+
+      function chooseKeep(explained, target = 0.9) {
+        const cumulative = cumulativeExplained(explained);
+        let targetKeep = explained.length;
+        for (let i = 0; i < cumulative.length; i += 1) {
+          if (cumulative[i] >= target) {
+            targetKeep = i + 1;
+            break;
+          }
+        }
+
+        let elbowKeep = targetKeep;
+        for (let i = 1; i < explained.length - 1; i += 1) {
+          const next = explained[i + 1];
+          if (cumulative[i] >= 0.85 && next <= explained[i] * 0.35) {
+            elbowKeep = i + 1;
+            break;
+          }
+        }
+
+        const keep = Math.max(2, Math.min(targetKeep, elbowKeep));
+        return {
+          keep,
+          targetKeep,
+          elbowKeep,
+          cumulative: cumulative[Math.max(0, keep - 1)] || 0,
+          cumulativeSeries: cumulative,
+        };
+      }
+
+      function pca(matrix) {
+        const p = matrix[0].length;
+        const means = Array.from({ length: p }, (_, j) =>
+          mean(matrix.map((row) => row[j])),
+        );
+        const sds = Array.from({ length: p }, (_, j) =>
+          std(matrix.map((row) => row[j])),
+        );
+        const centered = matrix.map((row) =>
+          row.map((value, j) => value - means[j]),
+        );
+        const standardized = centered.map((row) =>
+          row.map((value, j) => value / (sds[j] || 1)),
+        );
+        const cov = covarianceMatrix(standardized);
+
+        let working = cov.map((row) => [...row]);
+        const eigenvalues = [];
+        const eigenvectors = [];
+
+        for (let k = 0; k < p; k += 1) {
+          const { value, vector } = powerIteration(working);
+          if (value < 1e-8) break;
+          let fixedVector = [...vector];
+          if (fixedVector.reduce((sum, item) => sum + item, 0) < 0) {
+            fixedVector = fixedVector.map((item) => -item);
+          }
+          eigenvalues.push(value);
+          eigenvectors.push(fixedVector);
+          const deflator = outer(fixedVector).map((row) =>
+            row.map((item) => item * value),
+          );
+          working = subtractMatrices(working, deflator);
+        }
+
+        const total = eigenvalues.reduce((sum, value) => sum + value, 0) || 1;
+        const explained = eigenvalues.map((value) => value / total);
+        const scores = standardized.map((row) =>
+          eigenvectors.map((vector) => dot(row, vector)),
+        );
+        const recommendation = chooseKeep(explained);
+
+        return {
+          means,
+          sds,
+          centered,
+          standardized,
+          cov,
+          eigenvalues,
+          eigenvectors,
+          explained,
+          scores,
+          keep: recommendation.keep,
+          cumulative: recommendation.cumulative,
+          cumulativeSeries: recommendation.cumulativeSeries,
+        };
+      }
+
+      function buildStudentDataset() {
+        const features = [
+          "Speed",
+          "Strength",
+          "Flexibility",
+          "Balance",
+          "Endurance",
+          "Power",
+        ];
+
+        const rows = STUDENT_NAMES.map((name, i) => {
+          const overall = -1.5 + 0.23 * i;
+          const fastVsSlow = Math.sin(i * 0.8) * 1.0;
+          const bendVsStiff = Math.cos(i * 0.55) * 0.95;
+          const bodyControl = Math.sin(i * 1.37 + 0.4) * 0.75;
+          const grit = Math.cos(i * 1.05 - 0.8) * 0.6;
+          const surprise = Math.sin(i * 2.1 - 0.3) * 0.55;
+
+          const values = [
+            63 +
+              5.7 * overall +
+              4.8 * fastVsSlow -
+              0.8 * bendVsStiff +
+              1.4 * bodyControl +
+              0.4 * grit +
+              0.1 * surprise,
+            58 +
+              6.1 * overall +
+              2.8 * fastVsSlow -
+              2.1 * bendVsStiff +
+              3.2 * grit +
+              0.8 * bodyControl +
+              0.5 * surprise,
+            54 +
+              1.8 * overall -
+              2.1 * fastVsSlow +
+              6.0 * bendVsStiff -
+              1.0 * grit +
+              1.8 * bodyControl +
+              5.0 * surprise,
+            57 +
+              2.3 * overall -
+              1.0 * fastVsSlow +
+              4.0 * bendVsStiff +
+              2.7 * bodyControl -
+              0.9 * grit +
+              4.0 * surprise,
+            61 +
+              5.4 * overall +
+              1.5 * fastVsSlow +
+              0.7 * bendVsStiff -
+              2.1 * bodyControl +
+              2.6 * grit -
+              3.5 * surprise,
+            59 +
+              5.9 * overall +
+              4.5 * fastVsSlow -
+              1.7 * bendVsStiff +
+              1.5 * grit -
+              0.8 * bodyControl +
+              0.3 * surprise,
+          ];
+
+          return { name, values };
+        });
+
+        return {
+          label: "Athlete students",
+          rowWord: "student",
+          features,
+          rows,
+        };
+      }
+
+      function f(n) {
+        if (!Number.isFinite(n)) return "-";
+        const abs = Math.abs(n);
+        if (abs >= 100) return n.toFixed(1);
+        if (abs >= 10) return n.toFixed(2);
+        return n.toFixed(3);
+      }
+
+      function pct(n) {
+        return `${(n * 100).toFixed(1)}%`;
+      }
+
+      function scaleBetween(value, domainMin, domainMax, rangeMin, rangeMax) {
+        const t = (value - domainMin) / (domainMax - domainMin || 1);
+        return rangeMin + t * (rangeMax - rangeMin);
+      }
+
+      function scoreColor(value, min, max) {
+        const t = (value - min) / (max - min || 1);
+        const lightness = 84 - t * 42;
+        return `hsl(210 75% ${lightness}%)`;
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      function statTile(label, value, dark = false, extraClass = "") {
+        return `
+          <div class="stat-tile ${dark ? "dark" : ""} ${extraClass}">
+            <div class="stat-label">${escapeHtml(label)}</div>
+            <div class="stat-value">${escapeHtml(value)}</div>
+          </div>
+        `;
+      }
+
+      function formulaCard(title, body) {
+        return `
+          <div class="formula-card">
+            <div class="formula-title">${title}</div>
+            <div class="formula-body">${body}</div>
+          </div>
+        `;
+      }
+
+      function glassPanel(inner, extraClass = "") {
+        return `<div class="glass-panel ${extraClass}">${inner}</div>`;
+      }
+
+      function chapterHeading(index) {
+        const step = STEP_META[index];
+        return `
+          <div>
+            <div class="chapter-eyebrow">${step.eyebrow}</div>
+            <h2 class="chapter-title">${step.title}</h2>
+            <p class="chapter-summary">${step.summary}</p>
+          </div>
+        `;
+      }
+
+      function stepRail() {
+        return `
+          <div class="step-rail">
+            ${STEP_META.map(
+              (step, index) => `
+                <button class="step-chip" data-step-chip="${index}" data-go-step="${index}">
+                  ${index + 1}. ${step.short}
+                </button>
+              `,
+            ).join("")}
+          </div>
+        `;
+      }
+
+      function navButtons(prevIndex, nextIndex, nextLabel = "Next") {
+        return `
+          <div class="button-row">
+            ${
+              prevIndex === null
+                ? ""
+                : `
+                  <button class="btn outline" data-go-step="${prevIndex}">
+                    ${icon("chevronLeft")}
+                    Previous
+                  </button>
+                `
+            }
+            ${
+              nextIndex === null
+                ? `
+                  <button class="btn primary" data-go-step="0">
+                    Back to top
+                    ${icon("chevronRight")}
+                  </button>
+                `
+                : `
+                  <button class="btn primary" data-go-step="${nextIndex}">
+                    ${escapeHtml(nextLabel)}
+                    ${icon("chevronRight")}
+                  </button>
+                `
+            }
+          </div>
+        `;
+      }
+
+      function mathReveal(id, inner) {
+        return glassPanel(`
+          <div class="math-header">
+            <div>
+              <div class="panel-heading">Math view</div>
+              <div class="panel-subtext">Optional detail if you want to see the exact rule behind the story.</div>
+            </div>
+            <button class="btn outline" data-toggle-math="${id}">Show math</button>
+          </div>
+          <div class="math-content" data-math-panel="${id}" hidden>
+            ${inner}
+          </div>
+        `);
+      }
+
+      function renderHeroCard() {
+        return glassPanel(
+          `
+            <div class="hero-grid">
+              <div>
+                <div class="badge-row">
+                  <span class="badge hero-main">Scroll-first PCA</span>
+                  <span class="badge hero-sub">Story-led</span>
+                  <span class="badge hero-sub">Child-friendly</span>
+                </div>
+                <h1 style="max-width: 960px; margin-top: 0; font-size: clamp(42px, 6vw, 72px); font-weight: 600; line-height: 1.03; letter-spacing: -0.05em;">
+                  Principal Components Analysis, told like a clean visual story
+                </h1>
+                <p style="margin-top: 16px; max-width: 760px; font-size: 18px; line-height: 1.8; color: #cbd5e1;">
+                  This version keeps the premium sticky-visual layout, but teaches PCA the way your notes do: simple metaphor first, clearer diagrams, then optional math when you want it.
+                </p>
+              </div>
+              <div class="surface dark" style="border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.1); padding: 20px; backdrop-filter: blur(12px);">
+                <div class="panel-subtext" style="color: #cbd5e1;">Guided story</div>
+                <div class="story-chip" style="margin-top: 12px;">
+                  ${icon("school")}
+                  ${dataset.label}
+                </div>
+                <div class="grid-hero-stats" style="margin-top: 16px;">
+                  ${statTile("Students", String(dataset.rows.length), true)}
+                  ${statTile("Traits", String(dataset.features.length), true)}
+                  ${statTile("Chapters", String(STEP_META.length), true)}
+                </div>
+                <button class="btn hero-reset" data-reset style="width: auto;">
+                  ${icon("rotateCcw")}
+                  Reset story
+                </button>
+              </div>
+            </div>
+          `,
+          "hero-card",
+        );
+      }
+
+      function renderWhySection() {
+        const pairCount =
+          (dataset.features.length * (dataset.features.length - 1)) / 2;
+        return `
+          <section class="section-shell" id="why" data-section-index="0">
+            <div class="section-stack">
+              ${chapterHeading(0)}
+              ${stepRail()}
+              ${glassPanel(`
+                <div class="panel-title">
+                  ${icon("sparkles")}
+                  <div class="panel-heading">You are exploring, not predicting</div>
+                </div>
+                <p class="body-text" style="margin-top: 12px;">
+                  In supervised learning, someone gives you the answer key. In PCA, nobody does. You are just handed a pile of measurements and asked to find the big pattern hiding inside them.
+                </p>
+              `)}
+              <div class="grid-2">
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">Child version</div>
+                  <p class="body-text">
+                    Imagine watching students in six different ways at once. That is too many views to hold in your head. PCA acts like a magic shrink ray and takes one or two smart photos from the best angle.
+                  </p>
+                `)}
+                ${glassPanel(`
+                  <div class="panel-title">
+                    ${icon("camera")}
+                    <div class="panel-heading">Why the raw view gets messy</div>
+                  </div>
+                  <div class="stat-grid-3" style="margin-top: 16px;">
+                    ${statTile("Traits", String(dataset.features.length), false, "compact")}
+                    ${statTile("Pair plots", String(pairCount), false, "compact")}
+                    ${statTile("What we want", "1 clean map", false, "compact")}
+                  </div>
+                  <div class="info-strip" style="margin-top: 16px;">
+                    Even this small example already creates <strong>${pairCount}</strong> pairwise views. PCA compresses that mess into one smaller picture without losing the main variation.
+                  </div>
+                `)}
+              </div>
+              ${mathReveal(
+                "why",
+                formulaCard(
+                  "How many pair plots?",
+                  `For p traits, pair plots = p(p - 1) / 2. Here that is ${dataset.features.length} x ${dataset.features.length - 1} / 2 = ${pairCount}.`,
+                ),
+              )}
+              ${navButtons(null, 1)}
+            </div>
+          </section>
+        `;
+      }
+
+      function renderFairSection() {
+        const demo = getFairDemoData();
+
+        return `
+          <section class="section-shell" id="fair" data-section-index="1">
+            <div class="section-stack">
+              ${chapterHeading(1)}
+              ${glassPanel(`
+                <div class="panel-title">
+                  ${icon("scale")}
+                  <div class="panel-heading">The core confusion: two "normalizations"</div>
+                </div>
+                <p class="body-text" style="margin-top: 12px;">
+                  Scaling the data happens <strong>before</strong> PCA so every column is judged fairly. Weight normalization happens <strong>inside</strong> PCA so the loading arrow cannot cheat by growing longer.
+                </p>
+              `)}
+              ${renderScalingWalkthroughBoard(false)}
+              ${renderTwoNormalizationSplitBoard(false)}
+              <div class="fair-mental-picture">
+                <strong>Child picture:</strong> scaling the data levels the <strong>ground</strong> so no trait gets an unfair head start. Normalizing the weights fixes the <strong>arrow length</strong> so only the direction matters. Both are needed.
+              </div>
+              ${mathReveal(
+                "fair",
+                `
+                  <div class="grid-3">
+                    ${formulaCard(
+                      "Center one column",
+                      `x_centered = x - mean. For ${demo.exampleName}'s ${demo.feature}: ${f(demo.raw)} - ${f(demo.mean)} = ${f(demo.centered)}`,
+                    )}
+                    ${formulaCard(
+                      "Scale one column",
+                      `z = (x - mean) / sd. Example: (${f(demo.raw)} - ${f(demo.mean)}) / ${f(demo.sd)} = ${f(demo.scaled)}`,
+                    )}
+                    ${formulaCard(
+                      "Weight normalization inside PCA",
+                      "Keep the loading arrow on a fixed leash: w1^2 + w2^2 + ... + wp^2 = 1",
+                    )}
+                  </div>
+                  <div class="info-strip">
+                    Scaling changes the <strong>data table</strong> once before PCA starts. Weight normalization changes the <strong>candidate loading vector</strong> during PCA. Same word, different job.
+                  </div>
+                `,
+              )}
+              ${navButtons(0, 2)}
+            </div>
+          </section>
+        `;
+      }
+
+      function renderScoreSection() {
+        const exampleIndex = 3;
+        const weights =
+          analysis.eigenvectors[0] || Array(dataset.features.length).fill(0);
+        const zRow = analysis.standardized[exampleIndex];
+        const pieces = dataset.features.map(
+          (feature, index) =>
+            `${weights[index] >= 0 ? "+" : "-"}${f(Math.abs(weights[index]))}${feature}`,
+        );
+        const contributionLines = dataset.features.map((feature, index) => {
+          const contribution = zRow[index] * weights[index];
+          return `${feature}: ${f(zRow[index])} x ${weights[index] >= 0 ? "+" : "-"}${f(Math.abs(weights[index]))} = ${f(contribution)}`;
+        });
+
+        return `
+          <section class="section-shell" id="score" data-section-index="2">
+            <div class="section-stack">
+              ${chapterHeading(2)}
+              ${glassPanel(`
+                <div class="panel-title">
+                  ${icon("sigma")}
+                  <div class="panel-heading">A principal component is just a weighted mix</div>
+                </div>
+                <p class="body-text" style="margin-top: 12px;">
+                  PC1 is not magic dust. It is one new score made by multiplying each scaled trait by a weight, then adding the pieces together.
+                </p>
+              `)}
+              <div class="grid-2">
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">What the weight means</div>
+                  <p class="body-text">
+                    A bigger loading means that trait pulls harder on PC1. A negative loading means it pulls in the opposite direction.
+                  </p>
+                `)}
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">What the score means</div>
+                  <p class="body-text">
+                    Every student gets one PC1 number. Students with similar trait patterns get similar PC1 scores.
+                  </p>
+                `)}
+              </div>
+              ${mathReveal(
+                "score",
+                `
+                  ${formulaCard("PC1 recipe", `PC1 approx ${pieces.join(" ")}`)}
+                  <div class="surface">
+                    <div class="panel-heading">One student example: ${dataset.rows[exampleIndex].name}</div>
+                    <div class="formula-body" style="margin-top: 12px;">${contributionLines.join("\n")}</div>
+                    <div class="formula-body" style="margin-top: 16px;">Total PC1 score = ${f(analysis.scores[exampleIndex][0] || 0)}</div>
+                  </div>
+                `,
+              )}
+              ${navButtons(1, 3)}
+            </div>
+          </section>
+        `;
+      }
+
+      function renderArrowSection() {
+        const pc1 =
+          analysis.eigenvectors[0] || Array(dataset.features.length).fill(0);
+        const pc2 =
+          analysis.eigenvectors[1] || Array(dataset.features.length).fill(0);
+
+        return `
+          <section class="section-shell" id="arrow" data-section-index="3">
+            <div class="section-stack">
+              ${chapterHeading(3)}
+              ${glassPanel(`
+                <div class="panel-title">
+                  ${icon("target")}
+                  <div class="panel-heading">The best arrow is the one that makes the new scores spread out</div>
+                </div>
+                <p class="body-text" style="margin-top: 12px;">
+                  PCA tests directions on the scaled data. Whichever direction gives the widest score spread becomes PC1, because that direction captures the biggest visible pattern.
+                </p>
+              `)}
+              <div class="grid-2">
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">Why spread matters</div>
+                  <p class="body-text">
+                    If all the new scores bunch together, the direction is boring. If the scores fan out, that direction tells a richer story.
+                  </p>
+                `)}
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">How PC2 is different</div>
+                  <p class="body-text">
+                    PC2 is the best leftover arrow. It must stay perpendicular to PC1, so it picks up a new pattern instead of repeating the old one.
+                  </p>
+                `)}
+              </div>
+              ${glassPanel(`
+                <div class="panel-heading" style="margin-bottom: 12px;">Where does PC2 come from?</div>
+                <div class="grid-2" style="grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items:center;">
+                  ${renderOrthogonalSketch()}
+                  <div class="body-list">
+                    <div>PC2 is like a new arrow that points a different way from PC1.</div>
+                    <div>PC1 points the way that shows the biggest difference. Then PC2 looks for the next biggest difference, but it cannot copy PC1.</div>
+                    <div>That is why PC2 points sideways from PC1, like making an L shape. It helps us see a new idea instead of the same one again.</div>
+                    <div>In this picture, PC1 might show who is good at lots of sports, and PC2 might show who likes stretching and balance more than strong muscles and power.</div>
+                    <div>PC1 and PC2 are at right angles. 📐</div>
+                  </div>
+                </div>
+              `)}
+              ${mathReveal(
+                "arrow",
+                `
+                  <div class="grid-2">
+                    ${formulaCard(
+                      "PC1 rule",
+                      "Choose w to maximize Var(Xw), while keeping w1^2 + w2^2 + ... + wp^2 = 1.",
+                    )}
+                    ${formulaCard(
+                      "PC2 rule",
+                      `Choose a new w that is still unit length and also dot(w, PC1) = ${f(0)}.`,
+                    )}
+                  </div>
+                `,
+              )}
+              ${navButtons(2, 4)}
+            </div>
+          </section>
+        `;
+      }
+
+      function renderPhotoSection() {
+        const rightIndex = analysis.scores.findIndex(
+          (row) =>
+            row[0] ===
+            Math.max(...analysis.scores.map((score) => score[0] || 0)),
+        );
+
+        return `
+          <section class="section-shell" id="photo" data-section-index="4">
+            <div class="section-stack">
+              ${chapterHeading(4)}
+              ${glassPanel(`
+                <div class="panel-title">
+                  ${icon("camera")}
+                  <div class="panel-heading">How to read the biplot</div>
+                </div>
+                <p class="body-text" style="margin-top: 12px;">
+                  Dots tell us where each student lands in the new PCA world. Arrows tell us what each trait is doing inside that world.
+                </p>
+              `)}
+              <div class="grid-2">
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">Read the arrows</div>
+                  <div class="body-list">
+                    <div>If two arrows lean together, those traits tend to rise together.</div>
+                    <div>If an arrow points strongly right, it contributes a lot to PC1.</div>
+                    <div>If an arrow points upward, it contributes more to PC2.</div>
+                  </div>
+                `)}
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">Read the dots</div>
+                  <div class="body-list">
+                    <div>Students far right have higher overall athleticism on PC1.</div>
+                    <div>Students high up lean more toward the flexibility and balance story on PC2.</div>
+                    <div>${dataset.rows[rightIndex].name} is a good example of a student far along the main PC1 direction.</div>
+                  </div>
+                `)}
+              </div>
+              ${renderToyBestLineCard()}
+              ${mathReveal(
+                "photo",
+                `
+                  <div class="grid-2">
+                    ${formulaCard(
+                      "Scores",
+                      "Scores = standardized data multiplied by the loading vectors.",
+                    )}
+                    ${formulaCard(
+                      "Axis labels",
+                      `PC1 explains ${pct(analysis.explained[0] || 0)} and PC2 explains ${pct(analysis.explained[1] || 0)}.`,
+                    )}
+                  </div>
+                `,
+              )}
+              ${navButtons(3, 5)}
+            </div>
+          </section>
+        `;
+      }
+
+      function renderKeepSection() {
+        return `
+          <section class="section-shell" id="keep" data-section-index="5">
+            <div class="section-stack">
+              ${chapterHeading(5)}
+              ${glassPanel(`
+                <div class="panel-title">
+                  ${icon("pieChart")}
+                  <div class="panel-heading">PVE is the pizza-slice idea</div>
+                </div>
+                <p class="body-text" style="margin-top: 12px;">
+                  Each principal component gets one slice of the total variance pizza. Big slices matter. Tiny crumbs usually do not.
+                </p>
+              `)}
+              <div class="grid-2">
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">Why we keep ${analysis.keep} PCs here</div>
+                  <p class="body-text">
+                    The first ${analysis.keep} components already capture <strong>${pct(analysis.cumulative)}</strong> of the story, and the scree curve flattens after that.
+                  </p>
+                `)}
+                ${glassPanel(`
+                  <div class="panel-heading" style="margin-bottom: 12px;">What we carry forward</div>
+                  <p class="body-text">
+                    The original ${dataset.features.length} traits are replaced with a smaller table of PC scores. That reduced table is what we use for later plotting or modeling.
+                  </p>
+                `)}
+              </div>
+              ${mathReveal(
+                "keep",
+                `
+                  <div class="grid-2">
+                    ${formulaCard(
+                      "PVE",
+                      "PVE of PCk = eigenvalue_k / sum of all eigenvalues.",
+                    )}
+                    <div class="surface">
+                      <div class="panel-heading">Component table</div>
+                      <div class="table-wrap" style="margin-top: 16px;">
+                        <table class="data-table">
+                          <thead>
+                            <tr>
+                              <th>PC</th>
+                              <th>Eigenvalue</th>
+                              <th>PVE</th>
+                              <th>Cumulative</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            ${analysis.explained
+                              .map(
+                                (value, index) => `
+                                  <tr>
+                                    <td>PC${index + 1}</td>
+                                    <td>${f(analysis.eigenvalues[index] || 0)}</td>
+                                    <td>${pct(value)}</td>
+                                    <td>${pct(analysis.cumulativeSeries[index] || 0)}</td>
+                                  </tr>
+                                `,
+                              )
+                              .join("")}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                `,
+              )}
+              ${renderReducedPreviewCard()}
+              ${navButtons(4, null)}
+            </div>
+          </section>
+        `;
+      }
+
+      function renderSections() {
+        return [
+          renderWhySection(),
+          renderFairSection(),
+          renderScoreSection(),
+          renderArrowSection(),
+          renderPhotoSection(),
+          renderKeepSection(),
+        ].join("");
+      }
+
+      function renderApp() {
+        document.getElementById("app").innerHTML = `
+          <div class="shell">
+            ${renderHeroCard()}
+            <div class="story-grid">
+              <div class="sticky-wrap">
+                <div id="sticky-root"></div>
+              </div>
+              <div>${renderSections()}</div>
+            </div>
+          </div>
+        `;
+        renderSticky();
+        syncMathUI();
+        syncStepRail();
+      }
+
+      function renderSticky() {
+        const root = document.getElementById("sticky-root");
+        if (!root) return;
+        const step = STEP_META[state.activeStep];
+        root.innerHTML = `
+          <div class="sticky-stack">
+            <div class="sticky-header">
+              <div class="sticky-header-row">
+                <div>
+                  <div class="sticky-step">${step.eyebrow}</div>
+                  <div class="sticky-title">${step.title}</div>
+                  <div class="sticky-subtitle">${step.subtitle}</div>
+                </div>
+                <div class="sticky-counter">${state.activeStep + 1} / ${STEP_META.length}</div>
+              </div>
+            </div>
+            <div class="visual-scene">
+              ${renderStickyScene(state.activeStep)}
+            </div>
+          </div>
+        `;
+      }
+
+      function syncMathUI() {
+        document.querySelectorAll("[data-math-panel]").forEach((panel) => {
+          const id = panel.getAttribute("data-math-panel");
+          panel.hidden = !state.openMath[id];
+        });
+
+        document.querySelectorAll("[data-toggle-math]").forEach((button) => {
+          const id = button.getAttribute("data-toggle-math");
+          button.textContent = state.openMath[id] ? "Hide math" : "Show math";
+        });
+      }
+
+      function syncStepRail() {
+        document.querySelectorAll("[data-step-chip]").forEach((chip) => {
+          const index = Number(chip.getAttribute("data-step-chip"));
+          chip.classList.toggle("active", index === state.activeStep);
+        });
+      }
+
+      function renderStickyScene(index) {
+        switch (index) {
+          case 0:
+            return renderMagicShrinkVisual();
+          case 1:
+            return renderFairnessVisual();
+          case 2:
+            return renderScoreRecipeVisual();
+          case 3:
+            return renderArrowRaceVisual();
+          case 4:
+            return renderBiplotVisual();
+          default:
+            return renderFinalScene();
+        }
+      }
+
+      function renderMagicShrinkVisual() {
+        const pairCount =
+          (dataset.features.length * (dataset.features.length - 1)) / 2;
+        return glassPanel(`
+          <div class="panel-title-row">
+            <div>
+              <div class="panel-heading">The magic shrink ray</div>
+              <div class="panel-subtext">Many separate trait views collapse into one useful camera angle.</div>
+            </div>
+            <span class="badge soft">Explorer view</span>
+          </div>
+          <div class="scene-grid-magic" style="margin-top: 16px;">
+            <div class="surface">
+              <div class="panel-title-row" style="margin-bottom: 12px;">
+                <div>
+                  <div class="panel-heading" style="font-size: 14px;">Too much info</div>
+                  <div class="panel-subtext" style="font-size: 12px;">${pairCount} pair plots already, and that is with only 6 traits.</div>
+                </div>
+                <span class="badge soft">${pairCount} plots</span>
+              </div>
+              ${renderMiniPlotMatrix()}
+            </div>
+            <div class="arrow-divider">
+              <div style="display:flex; align-items:center; gap:12px; color:#64748b;">
+                <div style="display:flex; width:56px; height:56px; align-items:center; justify-content:center; border-radius:999px; background: radial-gradient(circle at top, #fde7c5 0%, #f3c97a 45%, #d89f3d 100%); box-shadow: 0 10px 28px rgba(240,180,76,.35); color:#fff;">
+                  ${icon("sparkles", "icon-xl")}
+                </div>
+                ${icon("arrowRight", "icon-xl")}
+              </div>
+            </div>
+            <div class="surface dark">
+              <div class="panel-title-row" style="margin-bottom: 12px;">
+                <div>
+                  <div class="panel-heading" style="font-size: 14px;">Smart photo</div>
+                  <div class="helper-note">PC1 and PC2 keep the main shape but throw away a lot of visual clutter.</div>
+                </div>
+                ${icon("camera", "icon-lg")}
+              </div>
+              ${renderSmartPhotoScatter()}
+            </div>
+          </div>
+          <div class="stat-grid-3" style="margin-top: 16px;">
+            ${statTile("Raw problem", "Too many views", false, "compact")}
+            ${statTile("PCA job", "Find the best angle", false, "compact")}
+            ${statTile("Result", "One clean map", false, "compact")}
+          </div>
+        `);
+      }
+
+      function renderMiniPlotMatrix() {
+        const pairs = [];
+        for (let i = 0; i < dataset.features.length; i += 1) {
+          for (let j = i + 1; j < dataset.features.length; j += 1) {
+            pairs.push([i, j]);
+          }
+        }
+
+        const columns = 5;
+        const cellW = 58;
+        const cellH = 54;
+        const gap = 8;
+        const padding = 12;
+        const width = padding * 2 + columns * cellW + (columns - 1) * gap;
+        const rowsCount = Math.ceil(pairs.length / columns);
+        const height = padding * 2 + rowsCount * cellH + (rowsCount - 1) * gap;
+
+        return `
+          <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:24px; background:#f8fafc;">
+            <rect width="${width}" height="${height}" fill="transparent"></rect>
+            ${pairs
+              .map(([xIndex, yIndex], pairIndex) => {
+                const col = pairIndex % columns;
+                const row = Math.floor(pairIndex / columns);
+                const x0 = padding + col * (cellW + gap);
+                const y0 = padding + row * (cellH + gap);
+                const circles = analysis.standardized
+                  .map((entry) => {
+                    const x = scaleBetween(
+                      entry[xIndex],
+                      -3,
+                      3,
+                      x0 + 8,
+                      x0 + cellW - 8,
+                    );
+                    const y = scaleBetween(
+                      entry[yIndex],
+                      -3,
+                      3,
+                      y0 + cellH - 8,
+                      y0 + 8,
+                    );
+                    return `<circle cx="${x}" cy="${y}" r="2.8" fill="#334155" opacity="0.7"></circle>`;
+                  })
+                  .join("");
+
+                return `
+                  <g>
+                    <rect x="${x0}" y="${y0}" width="${cellW}" height="${cellH}" rx="10" fill="white" stroke="#dbe4ee"></rect>
+                    ${circles}
+                  </g>
+                `;
+              })
+              .join("")}
+          </svg>
+        `;
+      }
+
+      function renderSmartPhotoScatter() {
+        const width = 320;
+        const height = 228;
+        const pad = 28;
+        const points = analysis.scores.map((row) => [row[0] || 0, row[1] || 0]);
+        const xs = points.map((point) => point[0]);
+        const ys = points.map((point) => point[1]);
+        const maxAbsX = Math.max(...xs.map((value) => Math.abs(value)), 1);
+        const maxAbsY = Math.max(...ys.map((value) => Math.abs(value)), 1);
+        const minScore = Math.min(...xs);
+        const maxScore = Math.max(...xs);
+        const xToPx = (value) =>
+          scaleBetween(
+            value,
+            -maxAbsX * 1.15,
+            maxAbsX * 1.15,
+            pad,
+            width - pad,
+          );
+        const yToPx = (value) =>
+          scaleBetween(
+            value,
+            -maxAbsY * 1.15,
+            maxAbsY * 1.15,
+            height - pad,
+            pad,
+          );
+        const cx = xToPx(0);
+        const cy = yToPx(0);
+
+        return `
+          <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid rgba(255,255,255,0.15); border-radius:24px; background: radial-gradient(circle at top, #284462 0%, #17283a 52%, #101828 100%);">
+            <rect width="${width}" height="${height}" fill="transparent"></rect>
+            <line x1="${pad}" y1="${cy}" x2="${width - pad}" y2="${cy}" stroke="rgba(255,255,255,0.18)"></line>
+            <line x1="${cx}" y1="${pad}" x2="${cx}" y2="${height - pad}" stroke="rgba(255,255,255,0.18)"></line>
+            ${points
+              .map(
+                (point) => `
+                  <circle
+                    cx="${xToPx(point[0])}"
+                    cy="${yToPx(point[1])}"
+                    r="5"
+                    fill="${scoreColor(point[0], minScore, maxScore)}"
+                    stroke="rgba(255,255,255,0.75)"
+                    stroke-width="0.8"
+                  ></circle>
+                `,
+              )
+              .join("")}
+            <text x="${width / 2}" y="${height - 8}" text-anchor="middle" font-size="11" fill="rgba(255,255,255,0.72)">PC1</text>
+            <text x="13" y="${height / 2}" text-anchor="middle" font-size="11" fill="rgba(255,255,255,0.72)" transform="rotate(-90 13 ${height / 2})">PC2</text>
+          </svg>
+        `;
+      }
+
+      function getFairDemoData() {
+        const featureIndex = 0;
+        const exampleRowIndex = 0;
+        const previewIndexes = [0, 3, 8, 13];
+
+        return {
+          feature: dataset.features[featureIndex],
+          exampleName: dataset.rows[exampleRowIndex].name,
+          raw: dataset.rows[exampleRowIndex].values[featureIndex],
+          mean: analysis.means[featureIndex],
+          centered: analysis.centered[exampleRowIndex][featureIndex],
+          sd: analysis.sds[featureIndex],
+          scaled: analysis.standardized[exampleRowIndex][featureIndex],
+          previewRows: previewIndexes.map((index) => ({
+            name: dataset.rows[index].name,
+            raw: dataset.rows[index].values[featureIndex],
+            centered: analysis.centered[index][featureIndex],
+            scaled: analysis.standardized[index][featureIndex],
+          })),
+          repeatFeatures: dataset.features.slice(1),
+        };
+      }
+
+      function renderScalingWalkthroughBoard(compact = false) {
+        const demo = getFairDemoData();
+        const previewRows = compact
+          ? demo.previewRows.slice(0, 3)
+          : demo.previewRows;
+
+        return `
+          <div class="surface">
+            <div class="panel-title-row">
+              <div>
+                <div class="panel-heading">Scaling before PCA, step by step</div>
+                <div class="panel-subtext">Pick one column, scale it, then repeat the same recipe for the other traits.</div>
+              </div>
+              <span class="badge soft">${demo.feature} example</span>
+            </div>
+            <div class="fair-board ${compact ? "compact" : ""}" style="margin-top: 16px;">
+              <div class="fair-flow-grid">
+                <div class="fair-step-card span-2">
+                  <div class="fair-step-badge">Step 0</div>
+                  <div class="fair-step-title">Pick one column first</div>
+                  <div class="fair-step-copy">
+                    Start with the <strong>${demo.feature}</strong> column. We are only scaling this one column for now so the idea stays easy to see.
+                  </div>
+                  <div class="fair-chip-grid">
+                    ${previewRows
+                      .map(
+                        (row) => `
+                          <div class="fair-number-chip">
+                            <div class="fair-number-label">${row.name}</div>
+                            <div class="fair-number-value">${f(row.raw)}</div>
+                          </div>
+                        `,
+                      )
+                      .join("")}
+                  </div>
+                </div>
+                <div class="fair-step-card">
+                  <div class="fair-step-badge">Step 1</div>
+                  <div class="fair-step-title">Find the class average</div>
+                  <div class="fair-math-strip">mean(${demo.feature}) = ${f(demo.mean)}</div>
+                  <div class="fair-step-copy">
+                    This is the middle of the whole ${demo.feature} column.
+                  </div>
+                </div>
+                <div class="fair-step-card">
+                  <div class="fair-step-badge">Step 2</div>
+                  <div class="fair-step-title">Center the value</div>
+                  <div class="fair-math-strip">${demo.exampleName}: ${f(demo.raw)} - ${f(demo.mean)} = ${f(demo.centered)}</div>
+                  <div class="fair-step-copy">
+                    Subtract the mean so average becomes zero. Negative means below average, positive means above average.
+                  </div>
+                  ${
+                    compact
+                      ? ""
+                      : `
+                        <div class="fair-chip-grid">
+                          ${previewRows
+                            .map(
+                              (row) => `
+                                <div class="fair-number-chip">
+                                  <div class="fair-number-label">${row.name} centered</div>
+                                  <div class="fair-number-value">${f(row.centered)}</div>
+                                </div>
+                              `,
+                            )
+                            .join("")}
+                        </div>
+                      `
+                  }
+                </div>
+                <div class="fair-step-card">
+                  <div class="fair-step-badge">Step 3</div>
+                  <div class="fair-step-title">Measure the usual spread</div>
+                  <div class="fair-math-strip">sd(${demo.feature}) = ${f(demo.sd)}</div>
+                  <div class="fair-step-copy">
+                    This tells us how far values usually sit from the center of the column.
+                  </div>
+                </div>
+                <div class="fair-step-card span-2">
+                  <div class="fair-step-badge">Step 4</div>
+                  <div class="fair-step-title">Divide by the spread</div>
+                  <div class="fair-math-strip">${demo.exampleName}'s scaled ${demo.feature} = ${f(demo.centered)} / ${f(demo.sd)} = ${f(demo.scaled)}</div>
+                  <div class="fair-step-copy">
+                    Now this number is on the same playing field as every other trait, even if the original units were different.
+                  </div>
+                  ${
+                    compact
+                      ? ""
+                      : `
+                        <div class="fair-chip-grid">
+                          ${previewRows
+                            .map(
+                              (row) => `
+                                <div class="fair-number-chip">
+                                  <div class="fair-number-label">${row.name} scaled</div>
+                                  <div class="fair-number-value">${f(row.scaled)}</div>
+                                </div>
+                              `,
+                            )
+                            .join("")}
+                        </div>
+                      `
+                  }
+                  <div class="fair-step-result">Result: this column now has mean near 0 and standard deviation near 1.</div>
+                </div>
+              </div>
+              <div class="fair-repeat-row">
+                <div class="fair-step-title" style="margin-top:0;">Step 5: Repeat for every other column</div>
+                <div class="fair-step-copy" style="margin-top:6px;">
+                  After ${demo.feature}, do the exact same thing for the rest of the traits.
+                </div>
+                <div class="fair-feature-strip">
+                  ${demo.repeatFeatures
+                    .map(
+                      (feature) => `
+                        <span class="fair-feature-pill">${feature}</span>
+                      `,
+                    )
+                    .join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderScalingBarsSketch() {
+        const width = 340;
+        const height = 164;
+        const baseY = 124;
+        const rawBars = [84, 36, 62];
+        const scaledBars = [58, 58, 58];
+        const colors = [featureColor(0), featureColor(2), featureColor(4)];
+
+        return `
+          <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:20px; background:#fff; margin-top: 12px;">
+            <defs>
+              <marker id="fair-scale-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="#94a3b8"></path>
+              </marker>
+            </defs>
+            <rect width="${width}" height="${height}" fill="transparent"></rect>
+            <text x="58" y="22" text-anchor="middle" font-size="11" fill="#64748b">Raw units</text>
+            <text x="272" y="22" text-anchor="middle" font-size="11" fill="#64748b">Scaled data</text>
+            ${rawBars
+              .map(
+                (bar, index) => `
+                  <rect x="${28 + index * 34}" y="${baseY - bar}" width="24" height="${bar}" rx="8" fill="${colors[index]}" opacity="0.92"></rect>
+                `,
+              )
+              .join("")}
+            ${scaledBars
+              .map(
+                (bar, index) => `
+                  <rect x="${226 + index * 30}" y="${baseY - bar}" width="22" height="${bar}" rx="8" fill="${colors[index]}" opacity="0.92"></rect>
+                `,
+              )
+              .join("")}
+            <line x1="132" y1="80" x2="206" y2="80" stroke="#94a3b8" stroke-width="3" marker-end="url(#fair-scale-arrow)"></line>
+            <line x1="18" y1="${baseY}" x2="128" y2="${baseY}" stroke="#dbe4ee"></line>
+            <line x1="214" y1="${baseY}" x2="322" y2="${baseY}" stroke="#dbe4ee"></line>
+            <text x="72" y="148" text-anchor="middle" font-size="11" fill="#64748b">different scales</text>
+            <text x="272" y="148" text-anchor="middle" font-size="11" fill="#64748b">fair comparison</text>
+          </svg>
+        `;
+      }
+
+      function renderWeightNormalizationCompareSketch() {
+        const width = 340;
+        const height = 184;
+        const leftOrigin = { x: 86, y: 112 };
+        const rightOrigin = { x: 258, y: 112 };
+        const angles = [-50, -18, 18, 50, 90, 142];
+        const leftLengths = [74, 42, 64, 50, 58, 80];
+        const rightLength = 62;
+        const endPoint = (origin, length, angle) => ({
+          x: origin.x + length * Math.cos((angle * Math.PI) / 180),
+          y: origin.y - length * Math.sin((angle * Math.PI) / 180),
+        });
+
+        return `
+          <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:20px; background:#fff; margin-top: 12px;">
+            <defs>
+              <marker id="fair-weight-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="#5b8db8"></path>
+              </marker>
+            </defs>
+            <rect width="${width}" height="${height}" fill="transparent"></rect>
+            <text x="84" y="22" text-anchor="middle" font-size="11" fill="#64748b">Raw weights</text>
+            <text x="258" y="22" text-anchor="middle" font-size="11" fill="#64748b">Normalized weights</text>
+            <line x1="${leftOrigin.x - 42}" y1="${leftOrigin.y}" x2="${leftOrigin.x + 42}" y2="${leftOrigin.y}" stroke="#dbe4ee"></line>
+            <line x1="${leftOrigin.x}" y1="${leftOrigin.y + 42}" x2="${leftOrigin.x}" y2="${leftOrigin.y - 42}" stroke="#dbe4ee"></line>
+            <line x1="${rightOrigin.x - 42}" y1="${rightOrigin.y}" x2="${rightOrigin.x + 42}" y2="${rightOrigin.y}" stroke="#dbe4ee"></line>
+            <line x1="${rightOrigin.x}" y1="${rightOrigin.y + 42}" x2="${rightOrigin.x}" y2="${rightOrigin.y - 42}" stroke="#dbe4ee"></line>
+            ${angles
+              .map((angle, index) => {
+                const left = endPoint(leftOrigin, leftLengths[index], angle);
+                const right = endPoint(rightOrigin, rightLength, angle);
+                return `
+                  <line x1="${leftOrigin.x}" y1="${leftOrigin.y}" x2="${left.x}" y2="${left.y}" stroke="#5b8db8" stroke-width="3" marker-end="url(#fair-weight-arrow)" opacity="0.84"></line>
+                  <line x1="${rightOrigin.x}" y1="${rightOrigin.y}" x2="${right.x}" y2="${right.y}" stroke="#5b8db8" stroke-width="3" marker-end="url(#fair-weight-arrow)" opacity="0.84"></line>
+                `;
+              })
+              .join("")}
+            <text x="258" y="162" text-anchor="middle" font-size="11" fill="#0f172a">w1^2 + w2^2 + ... = 1</text>
+          </svg>
+        `;
+      }
+
+      function renderTwoNormalizationSplitBoard(compact = false) {
+        return `
+          <div class="surface">
+            <div class="panel-title-row">
+              <div>
+                <div class="panel-heading">Same word, two different jobs</div>
+                <div class="panel-subtext">This is the split your notes emphasize: fix the data first, then fix the arrow length inside PCA.</div>
+              </div>
+              <span class="badge soft">Do not mix them up</span>
+            </div>
+            <div class="fair-compare-grid" style="margin-top: 16px;">
+              <div class="tile">
+                <div class="panel-heading" style="font-size:14px;">1. Scaling before PCA</div>
+                ${renderScalingBarsSketch()}
+                <div class="fair-visual-caption">
+                  ${
+                    compact
+                      ? "Scaling fixes the data first. The columns end up on a fair playing field."
+                      : "Scaling levels the playing field. Big-number columns stop bullying small-number columns, and the units disappear into a fair comparison."
+                  }
+                </div>
+              </div>
+              <div class="tile">
+                <div class="panel-heading" style="font-size:14px;">2. Weight normalization inside PCA</div>
+                ${renderWeightNormalizationCompareSketch()}
+                <div class="fair-visual-caption">
+                  ${
+                    compact
+                      ? "This fixes the arrow length only. The data table stays the same."
+                      : "This does not touch the data table. It only fixes arrow length so PCA cannot cheat by using huge weights."
+                  }
+                </div>
+              </div>
+            </div>
+            ${
+              compact
+                ? ""
+                : `
+                  <div class="info-strip" style="margin-top: 16px;">
+                    <strong>Short rule:</strong> scaling fixes the <strong>ground</strong>. Weight normalization fixes the <strong>arrow</strong>.
+                  </div>
+                `
+            }
+          </div>
+        `;
+      }
+
+      function renderFairnessVisual() {
+        const demo = getFairDemoData();
+        const fairModes = [
+          { id: "scale", label: "Scale the data" },
+          { id: "arrow", label: "Inside PCA" },
+        ];
+        const stages = ["Step 0", "Step 1", "Step 2", "Step 3", "Step 4"];
+
+        return glassPanel(`
+          <div class="panel-title-row">
+            <div>
+              <div class="panel-heading">Try the fairness story</div>
+              <div class="panel-subtext">Use the left panel to step through scaling, then switch modes to see what changes inside PCA.</div>
+            </div>
+            <span class="badge soft">Before PCA vs inside PCA</span>
+          </div>
+          <div class="fair-mode-switch">
+            ${fairModes
+              .map(
+                (mode) => `
+                  <button class="fair-pill-btn ${state.fairMode === mode.id ? "active" : ""}" data-fair-mode="${mode.id}">
+                    ${mode.label}
+                  </button>
+                `,
+              )
+              .join("")}
+          </div>
+          ${
+            state.fairMode === "scale"
+              ? `
+                <div class="fair-stage-switch">
+                  ${stages
+                    .map(
+                      (label, index) => `
+                        <button class="fair-pill-btn ${state.fairStage === index ? "active" : ""}" data-fair-step="${index}">
+                          ${label}
+                        </button>
+                      `,
+                    )
+                    .join("")}
+                </div>
+                ${renderFairInteractiveScalePanel(demo)}
+              `
+              : renderFairInteractiveArrowPanel()
+          }
+          <div class="info-strip" style="margin-top: 12px;">
+            <strong>Child version:</strong> first make the <strong>data fair</strong>. Then make the <strong>arrow fair</strong>. The right side gives the full explanation, while this left board lets you play through the idea.
+          </div>
+        `);
+      }
+
+      function renderFairInteractiveScalePanel(demo) {
+        const previewRows = demo.previewRows;
+        const stage = state.fairStage;
+        const centeredAbsMax = Math.max(
+          ...previewRows.map((row) => Math.abs(row.centered)),
+          1,
+        );
+        const scaledAbsMax = Math.max(
+          ...previewRows.map((row) => Math.abs(row.scaled)),
+          1,
+        );
+
+        const chipGrid = (rows, key, suffix = "") => `
+          <div class="fair-dynamic-grid">
+            ${rows
+              .map(
+                (row) => `
+                  <div class="fair-dynamic-chip">
+                    <div class="fair-dynamic-chip-label">${row.name}</div>
+                    <div class="fair-dynamic-chip-value">${f(row[key])}${suffix}</div>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+        `;
+
+        if (stage === 0) {
+          return `
+            <div class="fair-dynamic-shell">
+              <div class="fair-dynamic-title">Step 0. Pick one column first</div>
+              <div class="fair-dynamic-copy">
+                Start with only the <strong>${demo.feature}</strong> column. We are not scaling the whole table at once.
+              </div>
+              ${chipGrid(previewRows, "raw")}
+              <div class="fair-result-row">
+                <span class="fair-result-pill">one trait at a time</span>
+                <span class="fair-result-pill">${demo.feature} example</span>
+              </div>
+            </div>
+          `;
+        }
+
+        if (stage === 1) {
+          return `
+            <div class="fair-dynamic-shell">
+              <div class="fair-dynamic-title">Step 1. Find the class average</div>
+              <div class="fair-dynamic-copy">
+                The mean is the middle of the whole ${demo.feature} column.
+              </div>
+              ${chipGrid(previewRows, "raw")}
+              <div class="fair-stage-formula">mean(${demo.feature}) = ${f(demo.mean)}</div>
+              <div class="fair-result-row">
+                <span class="fair-result-pill">center target = ${f(demo.mean)}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        if (stage === 2) {
+          return `
+            <div class="fair-dynamic-shell">
+              <div class="fair-dynamic-title">Step 2. Subtract the mean</div>
+              <div class="fair-dynamic-copy">
+                Now average becomes zero. Negative means below average, positive means above average.
+              </div>
+              <div class="fair-stage-split">
+                <div>
+                  <div class="fair-dynamic-chip-label">Raw ${demo.feature}</div>
+                  ${chipGrid(previewRows, "raw")}
+                </div>
+                <div class="fair-stage-arrow">${icon("arrowRight", "icon-lg")}</div>
+                <div>
+                  <div class="fair-dynamic-chip-label">Centered ${demo.feature}</div>
+                  ${chipGrid(previewRows, "centered")}
+                </div>
+              </div>
+              <div class="fair-stage-formula">${demo.exampleName}: ${f(demo.raw)} - ${f(demo.mean)} = ${f(demo.centered)}</div>
+            </div>
+          `;
+        }
+
+        if (stage === 3) {
+          const width = 320;
+          const height = 92;
+          const xFromCentered = (value) =>
+            scaleBetween(
+              value,
+              -centeredAbsMax * 1.15,
+              centeredAbsMax * 1.15,
+              24,
+              width - 24,
+            );
+          return `
+            <div class="fair-dynamic-shell">
+              <div class="fair-dynamic-title">Step 3. Measure the usual spread</div>
+              <div class="fair-dynamic-copy">
+                Standard deviation tells us how far values usually sit from zero after centering.
+              </div>
+              <div class="fair-ruler">
+                <svg viewBox="0 0 ${width} ${height}">
+                  <line x1="24" y1="46" x2="${width - 24}" y2="46" stroke="#cbd5e1" stroke-width="2"></line>
+                  <line x1="${xFromCentered(0)}" y1="22" x2="${xFromCentered(0)}" y2="70" stroke="#94a3b8" stroke-dasharray="4 4"></line>
+                  ${previewRows
+                    .map(
+                      (row, index) => `
+                        <circle cx="${xFromCentered(row.centered)}" cy="${46 + Math.sin(index * 1.2) * 10}" r="5" fill="${featureColor(index)}"></circle>
+                      `,
+                    )
+                    .join("")}
+                  <text x="${width / 2}" y="84" text-anchor="middle" font-size="11" fill="#64748b">zero in the middle</text>
+                </svg>
+              </div>
+              <div class="fair-stage-formula">sd(${demo.feature}) = ${f(demo.sd)}</div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="fair-dynamic-shell">
+            <div class="fair-dynamic-title">Step 4. Divide by the spread</div>
+            <div class="fair-dynamic-copy">
+              Now the column is on the same playing field as the others.
+            </div>
+            <div class="fair-stage-split">
+              <div>
+                <div class="fair-dynamic-chip-label">Centered</div>
+                ${chipGrid(previewRows, "centered")}
+              </div>
+              <div class="fair-stage-arrow">${icon("arrowRight", "icon-lg")}</div>
+              <div>
+                <div class="fair-dynamic-chip-label">Scaled</div>
+                ${chipGrid(previewRows, "scaled")}
+              </div>
+            </div>
+            <div class="fair-stage-formula">${demo.exampleName}: ${f(demo.centered)} / ${f(demo.sd)} = ${f(demo.scaled)}</div>
+            <div class="fair-result-row">
+              <span class="fair-result-pill">mean ≈ 0</span>
+              <span class="fair-result-pill">std dev ≈ 1</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFairInteractiveArrowPanel() {
+        return `
+          <div class="fair-dynamic-shell">
+            <div class="fair-dynamic-title">Inside PCA: fix the arrow length</div>
+            <div class="fair-dynamic-copy">
+              The data is already scaled. PCA is now comparing directions, so it must stop giant arrows from cheating.
+            </div>
+            ${renderWeightNormalizationCompareSketch()}
+            <div class="fair-result-row">
+              <span class="fair-result-pill">data stays the same</span>
+              <span class="fair-result-pill">only direction matters</span>
+              <span class="fair-result-pill">w1^2 + w2^2 + ... = 1</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderScoreRecipeVisual() {
+        const exampleIndex = 3;
+        const weights =
+          analysis.eigenvectors[0] || Array(dataset.features.length).fill(0);
+        const standardizedRow = analysis.standardized[exampleIndex];
+        const contributions = dataset.features.map((feature, index) => ({
+          feature,
+          z: standardizedRow[index],
+          loading: weights[index],
+          contribution: standardizedRow[index] * weights[index],
+          color: featureColor(index),
+        }));
+        const score = analysis.scores[exampleIndex][0] || 0;
+
+        return glassPanel(`
+          <div class="panel-title-row">
+            <div>
+              <div class="panel-heading">One student, one new score</div>
+              <div class="panel-subtext">${dataset.rows[exampleIndex].name} walks through the full PC1 recipe.</div>
+            </div>
+            <span class="badge soft">Traits -&gt; weights -&gt; score</span>
+          </div>
+          <div class="surface" style="margin-top: 16px;">
+            <div class="scene-grid-recipe">
+              <div class="tile">
+                <div class="panel-heading" style="font-size:14px;">1. Start with scaled traits</div>
+                <div class="recipe-step-grid">
+                  ${contributions
+                    .map(
+                      (item) => `
+                        <div class="recipe-mini-chip">
+                          <div class="recipe-mini-top">
+                            <div class="recipe-mini-left">
+                              <span class="dot" style="background:${item.color};"></span>
+                              <span class="recipe-mini-name">${item.feature}</span>
+                            </div>
+                          </div>
+                          <div class="recipe-mini-value-row">${f(item.z)}</div>
+                        </div>
+                      `,
+                    )
+                    .join("")}
+                </div>
+              </div>
+              <div class="tile">
+                <div class="panel-heading" style="font-size:14px;">2. Multiply by the weights</div>
+                <div class="recipe-step-grid">
+              ${contributions
+                .map(
+                  (item) => `
+                        <div class="recipe-mini-chip">
+                          <div class="recipe-mini-top">
+                            <div class="recipe-mini-left">
+                              <span class="recipe-mini-name">${item.feature}</span>
+                            </div>
+                          </div>
+                          <div class="recipe-mini-value-row">${item.loading >= 0 ? "+" : "-"}${f(Math.abs(item.loading))}</div>
+                          <div class="recipe-mini-bar">
+                            <div class="recipe-mini-fill" style="width:${Math.abs(item.loading) * 100}%; background:${item.color};"></div>
+                          </div>
+                        </div>
+                      `,
+                )
+                .join("")}
+                </div>
+              </div>
+              <div class="tile recipe-score-card">
+                <div class="panel-heading" style="font-size:14px;">3. Add the pieces to get PC1</div>
+                <div class="recipe-score-note">
+                  Each trait makes one little plus or minus piece. Add the six pieces and you get one final PC1 score for ${dataset.rows[exampleIndex].name}.
+                </div>
+                <div class="recipe-sum-layout">
+                  <div class="recipe-contribution-grid">
+                    ${contributions
+                      .map(
+                        (item) => `
+                          <div class="recipe-contribution-chip">
+                            <div class="recipe-contribution-top">
+                              <span class="dot" style="background:${item.color};"></span>
+                              <span class="recipe-contribution-name">${item.feature}</span>
+                            </div>
+                            <div class="recipe-contribution-value">${item.contribution >= 0 ? "+" : "-"}${f(Math.abs(item.contribution))}</div>
+                          </div>
+                        `,
+                      )
+                      .join("")}
+                  </div>
+                  <div class="recipe-equals">=</div>
+                  <div class="recipe-score-box">
+                    <div class="tile-label" style="color:#cbd5e1;">PC1 score</div>
+                    <div class="tile-value" style="color:#fff;">${f(score)}</div>
+                    <div class="helper-note" style="margin-top:8px;">${dataset.rows[exampleIndex].name}'s overall athletic picture</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      function buildArrowCandidates() {
+        const pc1 = analysis.eigenvectors[0] || [];
+        return [
+          {
+            id: "speedy",
+            name: "Option A",
+            label: "Fast and strong first",
+            color: "#8ebaf7",
+            weights: normalizeVector([0.95, 0.95, 0.12, 0.1, 0.55, 0.85]),
+          },
+          {
+            id: "balanced",
+            name: "Option B",
+            label: "Bend and balance first",
+            color: "#f3a58e",
+            weights: normalizeVector([0.18, 0.22, 0.92, 0.88, 0.28, 0.2]),
+          },
+          {
+            id: "winner",
+            name: "Option C",
+            label: "The PCA winner",
+            color: "#8ad2b9",
+            weights: pc1,
+          },
+        ].map((candidate) => {
+          const scores = analysis.standardized.map((row) =>
+            dot(row, candidate.weights),
+          );
+          return {
+            ...candidate,
+            scores,
+            spread: variance(scores),
+            sortedScores: [...scores].sort((a, b) => a - b),
+          };
+        });
+      }
+
+      function renderArrowRaceVisual() {
+        const candidates = buildArrowCandidates();
+        const winner = candidates.reduce((best, current) =>
+          current.spread > best.spread ? current : best,
+        );
+        const selected =
+          candidates.find(
+            (candidate) => candidate.id === state.selectedArrow,
+          ) || winner;
+
+        return glassPanel(`
+          <div class="panel-title-row">
+            <div>
+              <div class="panel-heading">Which arrow wins?</div>
+              <div class="panel-subtext">Because all three arrows are normalized, the only thing left to compare is score spread.</div>
+            </div>
+            <span class="badge soft">Widest spread wins</span>
+          </div>
+          <div class="candidate-switch" style="margin-top: 16px;">
+            ${candidates
+              .map(
+                (candidate) => `
+                  <button class="candidate-btn ${candidate.id === selected.id ? "active" : ""}" data-arrow-choice="${candidate.id}">
+                    ${candidate.name}
+                  </button>
+                `,
+              )
+              .join("")}
+          </div>
+          <div class="scene-grid-arrow" style="margin-top: 16px;">
+            <div class="surface">
+              <div class="panel-heading" style="font-size:14px; margin-bottom: 12px;">${selected.label}</div>
+              <div class="key-value-list">
+                ${dataset.features
+                  .map(
+                    (feature, index) => `
+                      <div class="key-value-row">
+                        <div class="top">
+                          <span>${feature}</span>
+                          <span>${selected.weights[index] >= 0 ? "+" : "-"}${f(Math.abs(selected.weights[index]))}</span>
+                        </div>
+                        <div class="bar-bg">
+                          <div class="bar-fill" style="width:${Math.abs(selected.weights[index]) * 100}%; background:${featureColor(index)};"></div>
+                        </div>
+                      </div>
+                    `,
+                  )
+                  .join("")}
+              </div>
+              <div class="tile" style="margin-top: 16px;">
+                <div class="tile-label">New scores along this arrow</div>
+                <div style="margin-top: 12px;">${renderDotSpread(selected.sortedScores, selected.color)}</div>
+                <div class="body-text" style="margin-top: 12px;">Spread score: <strong>${f(selected.spread)}</strong></div>
+              </div>
+            </div>
+            <div style="display:grid; gap:16px;">
+              <div class="surface">
+                <div class="panel-heading" style="font-size:14px;">Quick comparison</div>
+                <div style="display:grid; gap:16px; margin-top: 16px;">
+                  ${candidates
+                    .map((candidate) => {
+                      const width = Math.max(
+                        16,
+                        (candidate.spread / winner.spread) * 100,
+                      );
+                      return `
+                        <div>
+                          <div class="top" style="display:flex; justify-content:space-between; font-size:14px; color:#475569; margin-bottom:6px;">
+                            <span>${candidate.name}</span>
+                            <span><strong>${f(candidate.spread)}</strong></span>
+                          </div>
+                          <div class="bar-bg">
+                            <div class="bar-fill" style="width:${width}%; background:${candidate.color};"></div>
+                          </div>
+                          ${
+                            candidate.id === winner.id
+                              ? '<div style="margin-top:4px; font-size:12px; font-weight:600; color:#047857;">Winner: this arrow spreads the scores out the most.</div>'
+                              : ""
+                          }
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      function renderDotSpread(scores, color) {
+        const width = 320;
+        const height = 86;
+        const sorted = [...scores].sort((a, b) => a - b);
+        const min = Math.min(...sorted);
+        const max = Math.max(...sorted);
+
+        return `
+          <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:20px; background:#fff;">
+            <rect width="${width}" height="${height}" fill="transparent"></rect>
+            <line x1="18" y1="43" x2="${width - 18}" y2="43" stroke="#cbd5e1" stroke-width="2"></line>
+            ${sorted
+              .map(
+                (value, index) => `
+                  <circle
+                    cx="${scaleBetween(value, min, max, 28, width - 28)}"
+                    cy="${43 + Math.sin(index * 0.9) * 8}"
+                    r="4.5"
+                    fill="${color}"
+                    opacity="0.9"
+                  ></circle>
+                `,
+              )
+              .join("")}
+          </svg>
+        `;
+      }
+
+      function renderOrthogonalSketch() {
+        const width = 220;
+        const height = 160;
+        const cx = 80;
+        const cy = 88;
+
+        return `
+          <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:20px; background:#fff;">
+            <rect width="${width}" height="${height}" fill="transparent"></rect>
+            <line x1="24" y1="${cy}" x2="${width - 24}" y2="${cy}" stroke="#dbe4ee"></line>
+            <line x1="${cx}" y1="18" x2="${cx}" y2="${height - 24}" stroke="#dbe4ee"></line>
+            <line x1="${cx}" y1="${cy}" x2="${cx + 88}" y2="${cy - 42}" stroke="#5b8db8" stroke-width="7" stroke-linecap="round"></line>
+            <line x1="${cx}" y1="${cy}" x2="${cx + 4}" y2="${cy - 72}" stroke="#ef8c72" stroke-width="7" stroke-linecap="round"></line>
+            <text x="${cx + 95}" y="${cy - 46}" font-size="11" fill="#5b8db8">PC1</text>
+            <text x="${cx + 10}" y="${cy - 78}" font-size="11" fill="#ef8c72">PC2</text>
+            <text x="20" y="22" font-size="11" fill="#64748b">New direction, 90 degrees away</text>
+          </svg>
+        `;
+      }
+
+      function findClosestArrowPair() {
+        const pc1 = analysis.eigenvectors[0] || [];
+        const pc2 = analysis.eigenvectors[1] || [];
+        let best = { pair: [0, 1], similarity: -Infinity };
+
+        for (let i = 0; i < dataset.features.length; i += 1) {
+          for (let j = i + 1; j < dataset.features.length; j += 1) {
+            const a = [pc1[i], pc2[i]];
+            const b = [pc1[j], pc2[j]];
+            const similarity = dot(a, b) / (norm(a) * norm(b) || 1);
+            if (similarity > best.similarity)
+              best = { pair: [i, j], similarity };
+          }
+        }
+
+        return best;
+      }
+
+      function renderBiplotVisual() {
+        const width = 760;
+        const height = 430;
+        const pad = 48;
+        const scores = analysis.scores.map((row) => [row[0] || 0, row[1] || 0]);
+        const xs = scores.map((point) => point[0]);
+        const ys = scores.map((point) => point[1]);
+        const maxAbsX = Math.max(...xs.map((value) => Math.abs(value)), 1);
+        const maxAbsY = Math.max(...ys.map((value) => Math.abs(value)), 1);
+        const xToPx = (value) =>
+          scaleBetween(
+            value,
+            -maxAbsX * 1.22,
+            maxAbsX * 1.22,
+            pad,
+            width - pad,
+          );
+        const yToPx = (value) =>
+          scaleBetween(
+            value,
+            -maxAbsY * 1.22,
+            maxAbsY * 1.22,
+            height - pad,
+            pad,
+          );
+        const cx = xToPx(0);
+        const cy = yToPx(0);
+        const arrowScale = Math.min(width, height) * 0.23;
+        const similarPair = findClosestArrowPair();
+        const bestRightIndex = xs.indexOf(Math.max(...xs));
+        const bestUpIndex = ys.indexOf(Math.max(...ys));
+        const bestLeftIndex = xs.indexOf(Math.min(...xs));
+        const highlighted = new Set([
+          bestRightIndex,
+          bestUpIndex,
+          bestLeftIndex,
+        ]);
+
+        return glassPanel(`
+          <div class="panel-title-row">
+            <div>
+              <div class="panel-heading">The smart photo: the biplot</div>
+              <div class="panel-subtext">Dots are students. Arrows are traits. Both share the same map.</div>
+            </div>
+            <span class="badge soft">Read dots and arrows together</span>
+          </div>
+          <div style="margin-top:16px;">
+            <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:24px; background: radial-gradient(circle at top, #fefefe 0%, #f4f8fc 58%, #edf2f7 100%);">
+              <rect width="${width}" height="${height}" fill="transparent"></rect>
+              <line x1="${pad}" y1="${cy}" x2="${width - pad}" y2="${cy}" stroke="#cbd5e1"></line>
+              <line x1="${cx}" y1="${pad}" x2="${cx}" y2="${height - pad}" stroke="#cbd5e1"></line>
+              ${scores
+                .map((point, index) => {
+                  const highlight = highlighted.has(index);
+                  return `
+                    <g>
+                      <circle
+                        cx="${xToPx(point[0])}"
+                        cy="${yToPx(point[1])}"
+                        r="${highlight ? 7 : 5}"
+                        fill="${highlight ? "#0f172a" : "#5b8db8"}"
+                        opacity="${highlight ? 0.92 : 0.72}"
+                      ></circle>
+                      ${
+                        highlight
+                          ? `<text x="${xToPx(point[0]) + 8}" y="${yToPx(point[1]) - 8}" font-size="11" fill="#0f172a">${dataset.rows[index].name}</text>`
+                          : ""
+                      }
+                    </g>
+                  `;
+                })
+                .join("")}
+              ${dataset.features
+                .map((feature, index) => {
+                  const x =
+                    (analysis.eigenvectors[0]?.[index] || 0) * arrowScale;
+                  const y =
+                    (analysis.eigenvectors[1]?.[index] || 0) * arrowScale;
+                  const isClosest = similarPair.pair.includes(index);
+                  return `
+                    <g>
+                      <line
+                        x1="${cx}"
+                        y1="${cy}"
+                        x2="${cx + x}"
+                        y2="${cy - y}"
+                        stroke="${featureColor(index)}"
+                        stroke-width="${isClosest ? 4.4 : 3.3}"
+                        opacity="${isClosest ? 1 : 0.85}"
+                      ></line>
+                      <text x="${cx + x + 8}" y="${cy - y - 5}" font-size="11" fill="#0f172a">${feature}</text>
+                    </g>
+                  `;
+                })
+                .join("")}
+              <text x="${width / 2}" y="${height - 10}" text-anchor="middle" font-size="12" fill="#334155">PC1 (${pct(analysis.explained[0] || 0)})</text>
+              <text x="16" y="${height / 2}" text-anchor="middle" font-size="12" fill="#334155" transform="rotate(-90 16 ${height / 2})">PC2 (${pct(analysis.explained[1] || 0)})</text>
+            </svg>
+          </div>
+          <div class="grid-3" style="margin-top: 16px;">
+            <div class="surface">
+              <div class="panel-heading" style="font-size:14px;">Arrows leaning together</div>
+              <div class="body-text" style="margin-top: 8px;">
+                ${dataset.features[similarPair.pair[0]]} and ${dataset.features[similarPair.pair[1]]} point almost together, so those traits tend to rise together.
+              </div>
+            </div>
+            <div class="surface">
+              <div class="panel-heading" style="font-size:14px;">Far right student</div>
+              <div class="body-text" style="margin-top: 8px;">
+                ${dataset.rows[bestRightIndex].name} sits far right, which means a high score on the overall athleticism direction.
+              </div>
+            </div>
+            <div class="surface">
+              <div class="panel-heading" style="font-size:14px;">High-up student</div>
+              <div class="body-text" style="margin-top: 8px;">
+                ${dataset.rows[bestUpIndex].name} sits higher on PC2, so they lean more toward flexibility and balance than the power-heavy students.
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      function renderToyBestLineCard() {
+        const width = 320;
+        const height = 210;
+        const points = [
+          [44, 154],
+          [78, 138],
+          [112, 124],
+          [148, 103],
+          [176, 92],
+          [212, 70],
+          [246, 62],
+        ];
+
+        return glassPanel(`
+          <div class="panel-title">
+            ${icon("target")}
+            <div class="panel-heading">Best-line intuition</div>
+          </div>
+          <p class="body-text" style="margin-top: 12px;">
+            In a toy 2D picture, PC1 is the line that runs through the cloud in the direction of biggest spread. This is just an intuition sketch, not the full high-dimensional PCA fit.
+          </p>
+          <svg viewBox="0 0 ${width} ${height}" style="width:100%; margin-top: 16px; border:1px solid var(--line); border-radius:22px; background:#fff;">
+            <rect width="${width}" height="${height}" fill="transparent"></rect>
+            <line x1="24" y1="${height - 24}" x2="${width - 24}" y2="${height - 24}" stroke="#dbe4ee"></line>
+            <line x1="24" y1="24" x2="24" y2="${height - 24}" stroke="#dbe4ee"></line>
+            <line x1="36" y1="164" x2="270" y2="48" stroke="#ef8c72" stroke-width="5" stroke-linecap="round"></line>
+            ${points
+              .map(
+                ([x, y]) => `
+                  <g>
+                    <line x1="${x}" y1="${y}" x2="${x + 10}" y2="${y - 5}" stroke="#cbd5e1" stroke-dasharray="4 4"></line>
+                    <circle cx="${x}" cy="${y}" r="5" fill="#5b8db8"></circle>
+                  </g>
+                `,
+              )
+              .join("")}
+          </svg>
+        `);
+      }
+
+      function renderFinalScene() {
+        return glassPanel(`
+          <div class="panel-title-row">
+            <div>
+              <div class="panel-heading">Keep the big slices, leave the crumbs</div>
+              <div class="panel-subtext">The scree plot and the pizza story say the same thing in two different visual languages.</div>
+            </div>
+            <span class="badge soft">Keep ${analysis.keep} PCs</span>
+          </div>
+          <div class="scene-grid-final" style="margin-top: 16px;">
+            ${renderScreePlotCard()}
+            ${renderPizzaSlicesCard()}
+          </div>
+          <div class="stat-grid-2" style="margin-top: 16px;">
+            ${statTile("Before PCA", `${dataset.features.length} traits`)}
+            ${statTile("After PCA", `${analysis.keep} components`)}
+          </div>
+          <div class="info-strip" style="margin-top: 16px;">
+            The reduced score table and the final PCA plot are in the main story column on the right, so this sticky view can stay focused on the keep-or-drop decision.
+          </div>
+        `);
+      }
+
+      function renderScreePlotCard() {
+        const width = 360;
+        const height = 260;
+        const pad = 34;
+        const xs = analysis.explained.map((_, index) => index + 1);
+        const ys = analysis.explained.map((value) => value * 100);
+        const xToPx = (value) =>
+          scaleBetween(value, 1, xs.length, pad, width - pad);
+        const yToPx = (value) =>
+          scaleBetween(value, 0, Math.max(100, ys[0] + 6), height - pad, pad);
+        const linePath = xs
+          .map(
+            (value, index) =>
+              `${index === 0 ? "M" : "L"} ${xToPx(value)} ${yToPx(ys[index])}`,
+          )
+          .join(" ");
+
+        return `
+          <div class="surface">
+            <div class="panel-heading" style="font-size:14px; margin-bottom: 12px;">Scree plot</div>
+            <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:20px; background:#f8fafc;">
+              <rect width="${width}" height="${height}" fill="transparent"></rect>
+              <line x1="${pad}" y1="${height - pad}" x2="${width - pad}" y2="${height - pad}" stroke="#334155" stroke-width="1.5"></line>
+              <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${height - pad}" stroke="#334155" stroke-width="1.5"></line>
+              <path d="${linePath}" fill="none" stroke="#5b8db8" stroke-width="4"></path>
+              ${xs
+                .map(
+                  (value, index) => `
+                    <g>
+                      <circle cx="${xToPx(value)}" cy="${yToPx(ys[index])}" r="${index < analysis.keep ? 12 : 10}" fill="${index < analysis.keep ? "#f2b957" : "#dbe4ee"}" stroke="#0f172a"></circle>
+                      <text x="${xToPx(value)}" y="${height - 14}" text-anchor="middle" font-size="11" fill="#334155">PC${value}</text>
+                    </g>
+                  `,
+                )
+                .join("")}
+              ${
+                analysis.keep > 1
+                  ? `
+                    <text x="${xToPx(analysis.keep) + 10}" y="${yToPx(ys[analysis.keep - 1]) - 18}" font-size="12" fill="#0f172a">Stop near here</text>
+                    <path d="M ${xToPx(analysis.keep) + 8} ${yToPx(ys[analysis.keep - 1]) - 12} L ${xToPx(analysis.keep) + 2} ${yToPx(ys[analysis.keep - 1]) - 2}" stroke="#0f172a" stroke-width="2"></path>
+                  `
+                  : ""
+              }
+            </svg>
+          </div>
+        `;
+      }
+
+      function polarToCartesian(cx, cy, radius, angleInDegrees) {
+        const angleInRadians = ((angleInDegrees - 90) * Math.PI) / 180;
+        return {
+          x: cx + radius * Math.cos(angleInRadians),
+          y: cy + radius * Math.sin(angleInRadians),
+        };
+      }
+
+      function describeSlice(cx, cy, radius, startAngle, endAngle) {
+        const start = polarToCartesian(cx, cy, radius, endAngle);
+        const end = polarToCartesian(cx, cy, radius, startAngle);
+        const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+        return `M ${cx} ${cy} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 0 ${end.x} ${end.y} Z`;
+      }
+
+      function renderPizzaSlicesCard() {
+        const visible = analysis.explained.slice(0, 4);
+        const crumbs = Math.max(
+          0,
+          1 - visible.reduce((sum, value) => sum + value, 0),
+        );
+        const slices = [
+          ...visible.map((value, index) => ({
+            label: `PC${index + 1}`,
+            value,
+            color: featureColor(index),
+          })),
+        ];
+        if (crumbs > 0.001)
+          slices.push({ label: "Crumbs", value: crumbs, color: "#dbe4ee" });
+        const cx = 88;
+        const cy = 92;
+        const radius = 68;
+        let start = 0;
+
+        return `
+          <div class="surface">
+            <div class="panel-title">
+              ${icon("pieChart")}
+              <div class="panel-heading" style="font-size:14px;">Pizza slices of the story</div>
+            </div>
+            <div class="pizza-card-layout" style="margin-top: 16px;">
+              <svg viewBox="0 0 176 184" style="margin:0 auto; width:100%; max-width:176px;">
+                <circle cx="${cx}" cy="${cy}" r="${radius + 6}" fill="#fff7e9"></circle>
+                ${slices
+                  .map((slice) => {
+                    const end = start + slice.value * 360;
+                    const path = describeSlice(cx, cy, radius, start, end);
+                    start = end;
+                    return `<path d="${path}" fill="${slice.color}" stroke="#fff7e9" stroke-width="2"></path>`;
+                  })
+                  .join("")}
+                <circle cx="${cx}" cy="${cy}" r="18" fill="#fff" opacity="0.84"></circle>
+              </svg>
+              <div class="pizza-legend">
+                ${slices
+                  .map(
+                    (slice) => `
+                      <div class="row-chip" style="background:#f8fafc;">
+                        <div class="row-chip-left">
+                          <span class="dot" style="background:${slice.color};"></span>
+                          <span style="font-size:14px; color:#475569;">${slice.label}</span>
+                        </div>
+                        <span style="font-size:14px; font-weight:600; color:#0f172a;">${pct(slice.value)}</span>
+                      </div>
+                    `,
+                  )
+                  .join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFinalPCScatterCard() {
+        const width = 720;
+        const height = 320;
+        const pad = 42;
+        const points = analysis.scores.map((row, index) => ({
+          name: dataset.rows[index].name,
+          x: row[0] || 0,
+          y: row[1] || 0,
+        }));
+        const xs = points.map((point) => point.x);
+        const ys = points.map((point) => point.y);
+        const maxAbsX = Math.max(...xs.map((value) => Math.abs(value)), 1);
+        const maxAbsY = Math.max(...ys.map((value) => Math.abs(value)), 1);
+        const minX = Math.min(...xs);
+        const maxX = Math.max(...xs);
+        const xToPx = (value) =>
+          scaleBetween(
+            value,
+            -maxAbsX * 1.15,
+            maxAbsX * 1.15,
+            pad,
+            width - pad,
+          );
+        const yToPx = (value) =>
+          scaleBetween(
+            value,
+            -maxAbsY * 1.15,
+            maxAbsY * 1.15,
+            height - pad,
+            pad,
+          );
+        const cx = xToPx(0);
+        const cy = yToPx(0);
+        const arrowScale = Math.min(width, height) * 0.2;
+        const labelIndexes = new Set([
+          xs.indexOf(Math.max(...xs)),
+          xs.indexOf(Math.min(...xs)),
+          ys.indexOf(Math.max(...ys)),
+          ys.indexOf(Math.min(...ys)),
+        ]);
+
+        return `
+          <div class="surface final-plot-card">
+            <div class="panel-heading" style="font-size:14px; margin-bottom: 12px;">Final PCA plot with loadings</div>
+            <svg viewBox="0 0 ${width} ${height}" style="width:100%; border:1px solid var(--line); border-radius:22px; background:#f8fafc;">
+              <rect width="${width}" height="${height}" fill="transparent"></rect>
+              <line x1="${pad}" y1="${cy}" x2="${width - pad}" y2="${cy}" stroke="#cbd5e1"></line>
+              <line x1="${cx}" y1="${pad}" x2="${cx}" y2="${height - pad}" stroke="#cbd5e1"></line>
+              ${dataset.features
+                .map((feature, index) => {
+                  const ax =
+                    (analysis.eigenvectors[0]?.[index] || 0) * arrowScale;
+                  const ay =
+                    (analysis.eigenvectors[1]?.[index] || 0) * arrowScale;
+                  return `
+                    <g>
+                      <line
+                        x1="${cx}"
+                        y1="${cy}"
+                        x2="${cx + ax}"
+                        y2="${cy - ay}"
+                        stroke="${featureColor(index)}"
+                        stroke-width="3.2"
+                        opacity="0.88"
+                      ></line>
+                      <circle
+                        cx="${cx + ax}"
+                        cy="${cy - ay}"
+                        r="3"
+                        fill="${featureColor(index)}"
+                      ></circle>
+                      <text
+                        x="${cx + ax + 8}"
+                        y="${cy - ay - 6}"
+                        font-size="11"
+                        fill="#0f172a"
+                      >${feature}</text>
+                    </g>
+                  `;
+                })
+                .join("")}
+              ${points
+                .map(
+                  (point, index) => `
+                    <g>
+                      <circle
+                        cx="${xToPx(point.x)}"
+                        cy="${yToPx(point.y)}"
+                        r="${labelIndexes.has(index) ? 6.5 : 5}"
+                        fill="${scoreColor(point.x, minX, maxX)}"
+                        stroke="rgba(255,255,255,0.9)"
+                        stroke-width="1"
+                      ></circle>
+                      ${
+                        labelIndexes.has(index)
+                          ? `<text x="${xToPx(point.x) + 8}" y="${yToPx(point.y) - 8}" font-size="11" fill="#0f172a">${point.name}</text>`
+                          : ""
+                      }
+                    </g>
+                  `,
+                )
+                .join("")}
+              <text x="${width / 2}" y="${height - 10}" text-anchor="middle" font-size="12" fill="#334155">PC1</text>
+              <text x="18" y="${height / 2}" text-anchor="middle" font-size="12" fill="#334155" transform="rotate(-90 18 ${height / 2})">PC2</text>
+            </svg>
+            <div class="body-text" style="margin-top: 12px;">
+              This is the final reduced-data map: dots are students in PC space, and the arrows show how the original 6 traits load onto PC1 and PC2.
+            </div>
+          </div>
+        `;
+      }
+
+      function renderReducedPreviewCard() {
+        const previewRows = dataset.rows.slice(0, 6).map((row, index) => ({
+          name: row.name,
+          pc1: analysis.scores[index][0] || 0,
+          pc2: analysis.scores[index][1] || 0,
+        }));
+
+        return `
+          <div class="surface">
+            <div class="panel-heading" style="font-size:14px; margin-bottom: 12px;">Reduced dataset preview</div>
+            <div class="reduced-grid">
+              ${statTile("Before PCA", `${dataset.features.length} traits`)}
+              <div class="arrow-divider">${icon("arrowRight", "icon-lg")}</div>
+              ${statTile("After PCA", `${analysis.keep} components`)}
+            </div>
+            <div class="table-wrap" style="margin-top: 16px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>PC1</th>
+                    <th>PC2</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${previewRows
+                    .map(
+                      (row) => `
+                        <tr>
+                          <td>${row.name}</td>
+                          <td>${f(row.pc1)}</td>
+                          <td>${f(row.pc2)}</td>
+                        </tr>
+                      `,
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+            ${renderFinalPCScatterCard()}
+          </div>
+        `;
+      }
+
+      function updateActiveStepFromScroll() {
+        const sections = Array.from(
+          document.querySelectorAll("[data-section-index]"),
+        );
+        if (!sections.length) return;
+        const viewportHeight = window.innerHeight;
+        const focusLine = Math.min(viewportHeight * 0.36, 320);
+        let bestIndex = state.activeStep;
+        let bestScore = -Infinity;
+
+        sections.forEach((section, index) => {
+          const rect = section.getBoundingClientRect();
+          const visibleTop = Math.max(rect.top, 0);
+          const visibleBottom = Math.min(rect.bottom, viewportHeight);
+          const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+          if (visibleHeight <= 0) return;
+
+          const distanceToFocus = Math.abs(rect.top - focusLine);
+          let score = visibleHeight - distanceToFocus * 0.45;
+
+          if (rect.top <= focusLine) {
+            score += viewportHeight * 0.18;
+          }
+
+          if (index === state.activeStep) {
+            score += 24;
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestIndex = index;
+          }
+        });
+
+        const nearPageBottom =
+          window.scrollY + viewportHeight >=
+          document.documentElement.scrollHeight - 8;
+        if (nearPageBottom) {
+          bestIndex = sections.length - 1;
+        }
+
+        if (bestIndex !== state.activeStep) {
+          state.activeStep = bestIndex;
+          renderSticky();
+          syncStepRail();
+        }
+      }
+
+      document.addEventListener("click", (event) => {
+        const goButton = event.target.closest("[data-go-step]");
+        if (goButton) {
+          const index = Number(goButton.getAttribute("data-go-step"));
+          const section = document.querySelector(
+            `[data-section-index="${index}"]`,
+          );
+          if (section)
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+
+        const mathButton = event.target.closest("[data-toggle-math]");
+        if (mathButton) {
+          const id = mathButton.getAttribute("data-toggle-math");
+          state.openMath[id] = !state.openMath[id];
+          syncMathUI();
+          return;
+        }
+
+        const arrowButton = event.target.closest("[data-arrow-choice]");
+        if (arrowButton) {
+          state.selectedArrow = arrowButton.getAttribute("data-arrow-choice");
+          renderSticky();
+          return;
+        }
+
+        const fairModeButton = event.target.closest("[data-fair-mode]");
+        if (fairModeButton) {
+          state.fairMode = fairModeButton.getAttribute("data-fair-mode");
+          renderSticky();
+          return;
+        }
+
+        const fairStepButton = event.target.closest("[data-fair-step]");
+        if (fairStepButton) {
+          state.fairMode = "scale";
+          state.fairStage = Number(
+            fairStepButton.getAttribute("data-fair-step"),
+          );
+          renderSticky();
+          return;
+        }
+
+        const resetButton = event.target.closest("[data-reset]");
+        if (resetButton) {
+          state.activeStep = 0;
+          state.selectedArrow = "winner";
+          state.fairMode = "scale";
+          state.fairStage = 0;
+          state.openMath = {};
+          renderApp();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+
+      let scrollTicking = false;
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (scrollTicking) return;
+          scrollTicking = true;
+          window.requestAnimationFrame(() => {
+            updateActiveStepFromScroll();
+            scrollTicking = false;
+          });
+        },
+        { passive: true },
+      );
+
+      window.addEventListener("resize", updateActiveStepFromScroll);
+
+      renderApp();
+      updateActiveStepFromScroll();
+    </script>
+  </body>
+</html>
